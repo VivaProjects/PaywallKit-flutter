@@ -58,6 +58,8 @@ extension WebPaywallProtocol on WebPaywallController {
             height <= 100000) {
           contentHeight.value = height.toDouble();
         }
+      case 'interaction':
+        _receiveInteraction(decoded);
       case 'purchase':
         await _purchase(decoded['productRef']);
       case 'restore':
@@ -68,6 +70,25 @@ extension WebPaywallProtocol on WebPaywallController {
         if (_attached) openLegal('terms');
       case 'privacy':
         if (_attached) openLegal('privacy');
+    }
+  }
+
+  /// 反馈不会启动交易，只向当前展示的宿主投递一次通知。
+  void _receiveInteraction(Map<String, dynamic> event) {
+    if (!_active ||
+        !_attached ||
+        !ready.value ||
+        _busy ||
+        event['sessionID'] != _sessionID ||
+        (event.containsKey('presentationID') &&
+            event['presentationID'] != _presentationID)) return;
+    final interaction = PaywallInteraction.fromMessage(event, _products.keys);
+    if (interaction == null) return;
+    // 宿主反馈异常不能破坏桥接及后续交易动作。
+    try {
+      onInteraction?.call(interaction);
+    } catch (_) {
+      trace('interaction.callback_failed');
     }
   }
 
@@ -88,9 +109,8 @@ extension WebPaywallProtocol on WebPaywallController {
     }
     _expectsProductRequest =
         capabilities is List && capabilities.contains('productRequest');
-    // 冷启动等严格入口必须取得报价后初始化，不能用空商品首屏提前完成门禁。
-    _supportsDeferredProducts = !environment.waitsForProducts &&
-        _expectsProductRequest &&
+    // 支持晚到商品的页面先展示占位，真实报价返回前由页面禁用购买。
+    _supportsDeferredProducts = _expectsProductRequest &&
         _expectsRenderReady &&
         capabilities is List &&
         capabilities.contains('deferredProducts');
@@ -116,23 +136,23 @@ extension WebPaywallProtocol on WebPaywallController {
     }
   }
 
-  /// 页面请求必须精确匹配当前会话、环境和清单，禁止重复查询。
+  /// 页面请求必须精确匹配当前会话与环境，禁止重复查询。
   Future<void> _receiveProductRequest(Map<String, dynamic> event) async {
     if (!_active ||
         !_bridgeReady ||
         !_expectsProductRequest ||
         _requestedProductRefs != null) return;
     final refs = event['productRefs'];
-    // 查询前验证所有字段；不接受跨环境和清单之外的商品。
+    // 查询前验证所有字段；不接受跨会话、跨环境和空商品 ID。
     if (event['bridgeVersion'] != 2 ||
         event['sessionID'] != _sessionID ||
         event['runtimeEnvironment'] != environment.runtimeEnvironment.name ||
         refs is! List ||
         refs.isEmpty ||
-        refs.any((ref) => ref is! String) ||
+        refs.any((ref) =>
+            ref is! String || ref.trim().isEmpty || ref.length > 256) ||
         refs.toSet().length != refs.length ||
-        refs.length > document.productRefs.length ||
-        !refs.every(document.productRefs.contains)) {
+        refs.length > 100) {
       _fail('invalid_product_request');
       return;
     }
@@ -159,7 +179,7 @@ extension WebPaywallProtocol on WebPaywallController {
       // 显式策略要求所有非可选商品就绪；旧页面保留部分商品可展示行为。
       final requiredRefs = sessionPolicy == null
           ? <String>[]
-          : document.productRefs.where(
+          : _requestedProductRefs!.where(
               (ref) => !sessionPolicy!.optionalProductRefs.contains(ref));
       if (environment.waitsForProducts && _products.isEmpty) {
         _fail("products_empty");

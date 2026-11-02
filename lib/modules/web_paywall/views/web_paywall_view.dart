@@ -31,13 +31,21 @@ class _WebPaywallViewState extends State<WebPaywallView> {
   void didUpdateWidget(covariant WebPaywallView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.controller, controller)) return;
-    if (oldWidget.disposeController) oldWidget.controller.dispose();
+    if (oldWidget.disposeController) {
+      oldWidget.controller.dispose();
+    } else {
+      oldWidget.controller.pausePresentation();
+    }
     controller.start();
   }
 
   @override
   void dispose() {
-    if (widget.disposeController) controller.dispose();
+    if (widget.disposeController) {
+      controller.dispose();
+    } else {
+      controller.pausePresentation();
+    }
     super.dispose();
   }
 

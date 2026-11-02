@@ -71,3 +71,8 @@ Android 可使用 SDK 默认 `PaywallGooglePlayPurchaseBridge` 自动查询适�
 同次加载中刚完成的本地包校验可一次性交接给 WebView，期间持有目录租约。交接对象通过参数传递并由流程/网页释放，不保存全局“验证通过”状态；已有启动快照的后续展示、重试、外部目录与完整身份不匹配仍走完整校验。自定义仓库保留 `open` 覆写行为。查询的两个加载工作者按不同包地址领取任务，同包别名逐点提交。
 
 真机加载耗时采集与阶段判读见 [加载耗时诊断](docs/LOAD_TIMING.md)。
+
+按钮交互反馈契约见 [INTERACTION.md](protocol/INTERACTION.md)。
+宿主接入示例见 [H5_INTERACTION.md](docs/H5_INTERACTION.md)。
+
+动态商品请求与等待态约定见 [DYNAMIC_PRODUCTS](protocol/DYNAMIC_PRODUCTS.md)。

@@ -77,13 +77,41 @@ void main() {
     if (!bridge.result.isCompleted) bridge.result.complete([]);
     await settle();
   });
-  void request({String environment = 'test'}) => platform.controller.receive({
+  void request({String environment = 'test', String productRef = 'annual'}) =>
+      platform.controller.receive({
         'type': 'productsRequest',
         'bridgeVersion': 2,
         'sessionID': session,
         'runtimeEnvironment': environment,
-        'productRefs': ['annual'],
+        'productRefs': [productRef],
       });
+
+  test('H5 can request a product outside the page manifest', () async {
+    request(productRef: 'dynamic.product');
+    await platform.gated.started.future;
+    expect(bridge.calls, 1);
+    expect(controller.failed.value, isFalse);
+    bridge.result.complete([
+      const PaywallStoreProduct(
+          productRef: 'dynamic.product',
+          storeProductId: 'dynamic.product',
+          title: 'unused',
+          displayPrice: r'$12',
+          disclosure: 'per year'),
+      const PaywallStoreProduct(
+          productRef: 'unsolicited',
+          storeProductId: 'unsolicited',
+          title: 'unused',
+          displayPrice: r'$99',
+          disclosure: 'per year'),
+    ]);
+    platform.gated.resume.complete();
+    await settle();
+    final update = platform.controller.messages
+        .singleWhere((message) => message['type'] == 'productsUpdated');
+    expect(
+        (update['products'] as List).single['productRef'], 'dynamic.product');
+  });
 
   test(
       'store query starts while bootstrap is blocked; real prices wait for ordered delivery',

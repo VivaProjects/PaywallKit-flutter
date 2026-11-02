@@ -1,5 +1,6 @@
 import '../../paywall_client/models/paywall_failure.dart';
 import 'dart:convert';
+import '../models/paywall_interaction.dart';
 import '../../paywall_renderer/services/paywall_store_action_policy.dart';
 import 'dart:async';
 import '../services/web_paywall_diagnostics.dart';
@@ -38,6 +39,7 @@ class WebPaywallController {
       this.onRenderReady,
       this.onResourceSource,
       this.onActionFailure,
+      this.onInteraction,
       this.requiresRenderReady = false,
       this.keepSurfaceAlive = false,
       required this.allowsDismiss,
@@ -90,6 +92,7 @@ class WebPaywallController {
   void Function()? onRenderReady;
   void Function(String)? onResourceSource;
   void Function(String)? onActionFailure;
+  void Function(PaywallInteraction)? onInteraction;
   final bool requiresRenderReady;
 
   /// Android 常驻表面由会话持有，失效时与桥接资源一起释放。
@@ -229,6 +232,7 @@ class WebPaywallController {
     onRenderReady = null;
     onResourceSource = null;
     onActionFailure = null;
+    onInteraction = null;
     onPurchaseResult = null;
     onRestoreResult = null;
     dismiss = () {};
@@ -245,6 +249,7 @@ class WebPaywallController {
     onRenderReady = fresh.onRenderReady;
     onResourceSource = fresh.onResourceSource;
     onActionFailure = fresh.onActionFailure;
+    onInteraction = fresh.onInteraction;
     onPurchaseResult = fresh.onPurchaseResult;
     onRestoreResult = fresh.onRestoreResult;
   }
@@ -267,7 +272,8 @@ class WebPaywallController {
       identical(onFailure, other.onFailure) &&
       identical(onRenderReady, other.onRenderReady) &&
       identical(onResourceSource, other.onResourceSource) &&
-      identical(onActionFailure, other.onActionFailure);
+      identical(onActionFailure, other.onActionFailure) &&
+      identical(onInteraction, other.onInteraction);
 
   /// 未进入路由的预加载页可主动终止并释放引用。
   void destroyPreload() => dispose();
@@ -432,6 +438,7 @@ class WebPaywallController {
     _resourceLease?.release();
     _resourceLease = null;
     _active = false;
+    onInteraction = null;
     _productState.value++;
     _readyTimer?.cancel();
     if (!_started) return;

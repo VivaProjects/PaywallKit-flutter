@@ -1,5 +1,6 @@
 import '../../paywall_renderer/models/paywall_runtime_copy.dart';
 import 'dart:async';
+import '../../web_paywall/models/paywall_interaction.dart';
 import 'dart:convert';
 import '../../web_paywall/services/web_paywall_diagnostics.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,7 @@ class PaywallFlowController {
       required this.prepare,
       required this.openLegal,
       this.onEvent,
+      this.onInteraction,
       this.resourceCache,
       this.cacheIdentity = 0,
       this.refreshProductsAfterReuse = false,
@@ -41,6 +43,7 @@ class PaywallFlowController {
   final Future<PaywallSessionInput> Function(WebPaywallDocument) prepare;
   void Function(String) openLegal;
   void Function(PaywallSessionEvent)? onEvent;
+  void Function(PaywallInteraction)? onInteraction;
   final WebPaywallResourceCache? resourceCache;
   final Duration timeout;
   final Object cacheIdentity;
@@ -90,6 +93,7 @@ class PaywallFlowController {
   /// 预加载只冻结网页和输入，正式接管时替换为当前宿主的事件与法律回调。
   void bindPresentationCallbacks(PaywallFlowController fresh) {
     onEvent = fresh.onEvent;
+    onInteraction = fresh.onInteraction;
     openLegal = fresh.openLegal;
     web.value?.openLegal = fresh.openLegal;
   }
@@ -225,6 +229,10 @@ class PaywallFlowController {
           dismiss: closeFromWeb,
           openLegal: openLegal,
           onRenderReady: () => _rendered(token),
+          onInteraction: (interaction) {
+            if (_current(token) && _attached && !_closing)
+              onInteraction?.call(interaction);
+          },
           onResourceSource: (source) => _resourceSource(token, source),
           onFailure: (reason) {
             if (_current(token)) unawaited(_recover(reason, token));
@@ -441,6 +449,7 @@ class PaywallFlowController {
 
   /// 未挂载的预渲染和路由释放共用同一清理入口。
   void cancel() {
+    onInteraction = null;
     _resourcePreparation?.close();
     _active = false;
     _generation++;
@@ -453,6 +462,7 @@ class PaywallFlowController {
 
   /// 路由卸载后释放监听状态，已交给 Client 的缓存网页继续存活。
   void dispose() {
+    onInteraction = null;
     if (_disposed) return;
     _disposed = true;
     cancel();

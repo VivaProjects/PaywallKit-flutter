@@ -64,3 +64,5 @@ export 'modules/paywall_client/models/paywall_query_update_diagnostic.dart';
 
 export 'modules/paywall_client/services/google_play/paywall_google_play_purchase_bridge.dart';
 export 'modules/paywall_client/services/google_play/paywall_google_play_purchase.dart';
+
+export 'modules/web_paywall/models/paywall_interaction.dart';

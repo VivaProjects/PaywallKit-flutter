@@ -175,6 +175,68 @@ void main() {
   });
 
   testWidgets(
+      'externally owned WebView pauses interaction on unmount and resumes on remount',
+      (tester) async {
+    final platform = WebViewPlatform.instance as FakeWebViewPlatform;
+    final bridge = FlowBridge();
+    var interactions = 0;
+    final controller = WebPaywallController(
+        document: fixtures.document('page'),
+        storefrontGroup: 'default',
+        environment: env,
+        bridge: bridge,
+        allowsDismiss: true,
+        dismiss: () {},
+        openLegal: (_) {},
+        onInteraction: (_) => interactions++,
+        resourceCache: WebPaywallResourceCache(
+            directory: () async => throw StateError('remote')));
+    await tester.pumpWidget(MaterialApp(
+        home: WebPaywallView(
+            controller: controller,
+            disposeController: false,
+            nativeFallback: (_) => const Text('fallback'))));
+    await tester.pump();
+    platform.controller.receive({'type': 'ready', 'bridgeVersion': 2});
+    await tester.pump();
+    final session = platform.controller.messages.last['sessionID'];
+    platform.controller.receive({'type': 'bootstrapped', 'sessionID': session});
+    await tester.pump();
+    expect(controller.ready.value, isTrue);
+    final interaction = {
+      'type': 'interaction',
+      'bridgeVersion': 2,
+      'sessionID': session,
+      'targetID': 'close',
+      'action': 'close'
+    };
+    platform.controller.receive(interaction);
+    await tester.pump();
+    expect(interactions, 1);
+    await tester.pumpWidget(const SizedBox());
+    platform.controller.receive(interaction);
+    await tester.pump();
+    expect(interactions, 1);
+    expect(controller.isReusable, isTrue);
+    platform.controller.receive(
+        {'type': 'purchase', 'sessionID': session, 'productRef': 'product'});
+    await tester.pump();
+    expect(bridge.purchases, 0);
+    await tester.pumpWidget(MaterialApp(
+        home: WebPaywallView(
+            controller: controller,
+            disposeController: false,
+            nativeFallback: (_) => const Text('fallback'))));
+    await tester.pump();
+    platform.controller.receive(interaction);
+    await tester.pump();
+    expect(interactions, 2);
+    await tester.pumpWidget(const SizedBox());
+    controller.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
       'native renderer updates products and transaction state without a host framework',
       (tester) async {
     final snapshot = PaywallSnapshot.validateTrusted(

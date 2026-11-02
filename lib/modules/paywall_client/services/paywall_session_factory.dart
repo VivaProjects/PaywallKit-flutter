@@ -1,3 +1,4 @@
+import '../../web_paywall/models/paywall_interaction.dart';
 import '../../paywall_renderer/services/paywall_purchase_bridge.dart';
 import '../../web_paywall/controllers/web_paywall_controller.dart';
 import '../../web_paywall/services/web_paywall_preloader.dart';
@@ -15,6 +16,7 @@ class PaywallSessionFactory {
       this.allowsDismiss = true,
       this.onPurchaseResult,
       this.onRestoreResult,
+      this.onInteraction,
       this.preloader});
   final PaywallPlacement placement;
   final PaywallPurchaseBridge bridge;
@@ -25,6 +27,7 @@ class PaywallSessionFactory {
   final void Function(String) openLegal;
   final void Function(String, PaywallPurchaseResult)? onPurchaseResult;
   final void Function(PaywallPurchaseResult)? onRestoreResult;
+  final void Function(PaywallInteraction)? onInteraction;
   final WebPaywallPreloader? preloader;
 
   /// 用真实入口点位与解析时冻结的环境创建会话，不允许页面改写路由。
@@ -40,7 +43,8 @@ class PaywallSessionFactory {
       dismiss: dismiss,
       openLegal: openLegal,
       onPurchaseResult: onPurchaseResult,
-      onRestoreResult: onRestoreResult);
+      onRestoreResult: onRestoreResult,
+      onInteraction: onInteraction);
 
   /// 完整身份一致才接管预加载；返回值由 WebPaywallView 默认负责释放。
   WebPaywallController createController() {
