@@ -8,7 +8,7 @@ import '../services/paywall_preload.dart';
 import '../views/paywall_flow_view.dart';
 import '../views/paywall_sheet_view.dart';
 
-/// Flutter 原生路由适配统一处理四种展示模式，接续必须等待旧路由完整退场。
+/// Flutter 原生路由适配统一处理展示模式，接续必须等待旧路由完整退场。
 class PaywallPresenter {
   PaywallPresenter({required this.controller, required this.navigator});
   final NavigatorState navigator;
@@ -137,7 +137,7 @@ class PaywallPresenter {
         flow.presentation == WebPaywallPresentation.halfSheetLocked;
     return PageRouteBuilder<PaywallSessionEventType>(
         settings: RouteSettings(name: routeName),
-        opaque: !sheet,
+        opaque: !sheet && flow.presentation != WebPaywallPresentation.overlay,
         fullscreenDialog:
             flow.presentation == WebPaywallPresentation.fullScreen,
         transitionDuration: const Duration(milliseconds: 300),
@@ -145,15 +145,18 @@ class PaywallPresenter {
         pageBuilder: (context, animation, secondaryAnimation) =>
             _buildPage(flow, sheet, showBackButton),
         transitionsBuilder: (context, animation, secondaryAnimation, child) =>
-            SlideTransition(
-                position: Tween<Offset>(
-                        begin: flow.presentation == WebPaywallPresentation.push
-                            ? const Offset(1, 0)
-                            : const Offset(0, 1),
-                        end: Offset.zero)
-                    .animate(CurvedAnimation(
-                        parent: animation, curve: Curves.easeOutCubic)),
-                child: child));
+            flow.presentation == WebPaywallPresentation.overlay
+                ? FadeTransition(opacity: animation, child: child)
+                : SlideTransition(
+                    position: Tween<Offset>(
+                            begin:
+                                flow.presentation == WebPaywallPresentation.push
+                                    ? const Offset(1, 0)
+                                    : const Offset(0, 1),
+                            end: Offset.zero)
+                        .animate(CurvedAnimation(
+                            parent: animation, curve: Curves.easeOutCubic)),
+                    child: child));
   }
 
   /// 原生返回入口遵循会话权限，半屏继续使用自己的关闭交互。
@@ -161,6 +164,13 @@ class PaywallPresenter {
       PaywallFlowController flow, bool sheet, bool showBackButton) {
     final view = PaywallFlowView(controller: flow, disposeController: false);
     if (sheet) return PaywallSheetView(controller: flow, child: view);
+    // 全屏透明画布阻断背景操作，遮罩外观和关闭动作交给 H5。
+    if (flow.presentation == WebPaywallPresentation.overlay) {
+      return Semantics(
+          scopesRoute: true,
+          explicitChildNodes: true,
+          child: Listener(behavior: HitTestBehavior.opaque, child: view));
+    }
     // H5 延伸到导航栏后方，返回控件仍由原生承载。
     return Scaffold(
         extendBodyBehindAppBar: showBackButton,

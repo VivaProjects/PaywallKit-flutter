@@ -220,6 +220,7 @@ class PaywallFlowController {
           resourceCache: resourceCache,
           resourcePreparation: _resourcePreparation,
           requiresRenderReady: true,
+          transparentBackground: presentation == WebPaywallPresentation.overlay,
           keepSurfaceAlive: client.residentPlacements
                   .contains(input.custom['entryPlacement'] ?? placement) &&
               (presentation == WebPaywallPresentation.fullScreen ||

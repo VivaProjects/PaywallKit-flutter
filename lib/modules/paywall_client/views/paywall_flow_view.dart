@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../web_paywall/views/web_paywall_surface.dart';
+import '../../web_paywall/models/web_paywall_configuration.dart';
 import '../controllers/paywall_flow_controller.dart';
 
 /// 高层支付墙展示当前候选，失败时原生提供重试与关闭。
@@ -66,7 +67,9 @@ class _PaywallFlowViewState extends State<PaywallFlowView> {
               if (!didPop && widget.isPresented) controller.close();
             },
             child: ColoredBox(
-                color: Theme.of(context).scaffoldBackgroundColor,
+                color: controller.presentation == WebPaywallPresentation.overlay
+                    ? Colors.transparent
+                    : Theme.of(context).scaffoldBackgroundColor,
                 child: Stack(fit: StackFit.expand, children: [
                   if (web != null)
                     ExcludeSemantics(

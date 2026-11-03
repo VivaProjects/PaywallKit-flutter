@@ -4,6 +4,8 @@
 
 ## 接入
 
+透明全屏覆盖展示参见 [overlay 接入](docs/OVERLAY.md)。
+
 本地开发指向本目录：
 
 ```yaml
@@ -19,7 +21,7 @@ dependencies:
   native_paywall:
     git:
       url: git@github.com:VivaProjects/PaywallKit-flutter.git
-      ref: 1.6.0
+      ref: 1.9.0
 ```
 
 iOS 插件当前使用 CocoaPods。宿主若默认开启 Swift Package Manager，请在宿主 `pubspec.yaml` 的 `flutter.config` 中设置 `enable-swift-package-manager: false`。

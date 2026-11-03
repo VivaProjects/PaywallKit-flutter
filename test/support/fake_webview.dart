@@ -36,6 +36,12 @@ class FakeWebViewController extends PlatformWebViewController {
   FakeWebViewController(super.params) : super.implementation();
   JavaScriptChannelParams? channel;
   final messages = <Map<String, dynamic>>[];
+  Color? backgroundColor;
+  @override
+  Future<void> setBackgroundColor(Color color) async {
+    backgroundColor = color;
+  }
+
   void receive(Map<String, dynamic> message) => channel!
       .onMessageReceived(JavaScriptMessage(message: jsonEncode(message)));
   @override

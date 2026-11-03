@@ -36,6 +36,7 @@ class PaywallSessionFactory {
       environment: placement.environment,
       storefrontGroup: storefrontGroup,
       custom: custom,
+      transparentBackground: placement.presentation.name == 'overlay',
       bridge: bridge,
       sessionPolicy: placement.sessionPolicy,
       allowsDismiss:

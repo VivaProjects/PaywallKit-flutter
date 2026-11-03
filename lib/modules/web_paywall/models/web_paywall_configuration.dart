@@ -3,7 +3,13 @@ import '../../paywall_renderer/models/paywall_catalog.dart';
 import 'web_paywall_document.dart';
 import 'web_paywall_session_policy.dart';
 
-enum WebPaywallPresentation { fullScreen, halfSheet, halfSheetLocked, push }
+enum WebPaywallPresentation {
+  fullScreen,
+  halfSheet,
+  halfSheetLocked,
+  push,
+  overlay
+}
 
 /// 与 iOS 使用相同的配置快照，完整验证后才向点位入口开放。
 class WebPaywallConfiguration {

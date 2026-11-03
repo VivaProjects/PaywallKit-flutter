@@ -31,95 +31,107 @@ void main() {
     layout.dispose();
   });
 
-  testWidgets(
-      'ready gate mounts one surface and cancellation prevents late presentation',
-      (tester) async {
-    final platform = FakeWebViewPlatform();
-    WebViewPlatform.instance = platform;
-    final doc = fixtures.document('page');
-    final client = PaywallClient(
-        configuration: PaywallConfigurationSource(
-            cacheNamespace: 'ready-ui',
-            allowedOrigins: {'https://example.com'},
-            catalogs: () => {
-                  'default': PaywallCatalog(
-                      productRefs: ['product'], recommendedRef: 'product')
-                },
-            request: () async => PaywallConfigurationRequest(
-                uri: Uri.parse('https://example.com/config'), environment: env),
-            directory: () async => throw MissingPluginException(),
-            fetch: (_) async => jsonEncode({
-                  'version': 1,
-                  'placements': {'first': 'page'},
-                  'preload': [],
-                  'paywalls': {'page': WebPaywallPackage.identity(doc)}
-                })));
-    final coordinator = PaywallPresentationController();
-    final navigatorKey = GlobalKey<NavigatorState>();
-    late PaywallPresenter presenter;
-    final flows = <PaywallFlowController>[];
-    final bridge = FlowBridge();
-    PaywallFlowController create(String placement) {
-      final flow = PaywallFlowController(
-          client: client,
-          placement: placement,
-          resourceCache: WebPaywallResourceCache(
-              directory: () async => throw StateError('remote')),
-          openLegal: (_) {},
-          prepare: (doc) async => PaywallSessionInput(
-              document: doc, purchaseBridge: bridge, environment: env));
-      flows.add(flow);
-      return flow;
-    }
+  for (final readyMode in ['fullScreen', 'overlay']) {
+    testWidgets(
+        '$readyMode ready gate mounts one surface and cancellation prevents late presentation',
+        (tester) async {
+      final platform = FakeWebViewPlatform();
+      WebViewPlatform.instance = platform;
+      final doc = fixtures.document('page');
+      final client = PaywallClient(
+          configuration: PaywallConfigurationSource(
+              cacheNamespace: 'ready-ui',
+              allowedOrigins: {'https://example.com'},
+              catalogs: () => {
+                    'default': PaywallCatalog(
+                        productRefs: ['product'], recommendedRef: 'product')
+                  },
+              request: () async => PaywallConfigurationRequest(
+                  uri: Uri.parse('https://example.com/config'),
+                  environment: env),
+              directory: () async => throw MissingPluginException(),
+              fetch: (_) async => jsonEncode({
+                    'version': 1,
+                    'placements': {'first': 'page'},
+                    'presentations': {'first': readyMode},
+                    'preload': [],
+                    'paywalls': {'page': WebPaywallPackage.identity(doc)}
+                  })));
+      final coordinator = PaywallPresentationController();
+      final navigatorKey = GlobalKey<NavigatorState>();
+      late PaywallPresenter presenter;
+      final flows = <PaywallFlowController>[];
+      final bridge = FlowBridge();
+      PaywallFlowController create(String placement) {
+        final flow = PaywallFlowController(
+            client: client,
+            placement: placement,
+            resourceCache: WebPaywallResourceCache(
+                directory: () async => throw StateError('remote')),
+            openLegal: (_) {},
+            prepare: (doc) async => PaywallSessionInput(
+                document: doc, purchaseBridge: bridge, environment: env));
+        flows.add(flow);
+        return flow;
+      }
 
-    await tester.pumpWidget(MaterialApp(
-        navigatorKey: navigatorKey,
-        home: Scaffold(
-            body: PaywallHost(
-                controller: coordinator, child: const SizedBox.expand()))));
-    presenter = PaywallPresenter(
-        controller: coordinator, navigator: navigatorKey.currentState!);
-    final first = presenter.present(
-        placement: 'first', create: create, waitsForReady: true);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 20));
-    }
-    expect(coordinator.committed, isFalse);
-    platform.controller.receive({
-      'type': 'ready',
-      'bridgeVersion': 2,
-      'capabilities': ['renderReady']
+      await tester.pumpWidget(MaterialApp(
+          navigatorKey: navigatorKey,
+          home: Scaffold(
+              body: PaywallHost(
+                  controller: coordinator, child: const SizedBox.expand()))));
+      presenter = PaywallPresenter(
+          controller: coordinator, navigator: navigatorKey.currentState!);
+      final first = presenter.present(
+          placement: 'first', create: create, waitsForReady: true);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(coordinator.committed, isFalse);
+      platform.controller.receive({
+        'type': 'ready',
+        'bridgeVersion': 2,
+        'capabilities': ['renderReady']
+      });
+      await tester.pump();
+      final session = platform.controller.messages.last['sessionID'];
+      platform.controller
+          .receive({'type': 'bootstrapped', 'sessionID': session});
+      platform.controller
+          .receive({'type': 'renderReady', 'sessionID': session});
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(coordinator.committed, isTrue);
+      expect(coordinator.preparation.page.value, isNull);
+      flows.first.close();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(await first, PaywallSessionEventType.closed);
+      final second = presenter.present(
+          placement: 'first', create: create, waitsForReady: true);
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      coordinator.cancelPreparation();
+      await tester.pump();
+      await tester.pump();
+      expect(await second, isNull);
+      expect(coordinator.committed, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      client.dispose();
+      coordinator.dispose();
     });
-    await tester.pump();
-    final session = platform.controller.messages.last['sessionID'];
-    platform.controller.receive({'type': 'bootstrapped', 'sessionID': session});
-    platform.controller.receive({'type': 'renderReady', 'sessionID': session});
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(coordinator.committed, isTrue);
-    expect(coordinator.preparation.page.value, isNull);
-    flows.first.close();
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(await first, PaywallSessionEventType.closed);
-    final second = presenter.present(
-        placement: 'first', create: create, waitsForReady: true);
-    for (var i = 0; i < 4; i++) {
-      await tester.pump(const Duration(milliseconds: 20));
-    }
-    coordinator.cancelPreparation();
-    await tester.pump();
-    await tester.pump();
-    expect(await second, isNull);
-    expect(coordinator.committed, isFalse);
-    await tester.pumpWidget(const SizedBox());
-    client.dispose();
-    coordinator.dispose();
-  });
+  }
 
-  for (final mode in ['fullScreen', 'halfSheet', 'halfSheetLocked', 'push']) {
+  for (final mode in [
+    'fullScreen',
+    'halfSheet',
+    'halfSheetLocked',
+    'push',
+    'overlay'
+  ]) {
     testWidgets(
         '$mode route closes exactly once and next placement waits for completed transition',
         (tester) async {
@@ -192,12 +204,38 @@ void main() {
       }
       expect(created.length, 1);
       expect(presentation.committed, isTrue);
+      if (mode == 'overlay') {
+        final web = platform.controller;
+        web.receive({
+          'type': 'ready',
+          'bridgeVersion': 2,
+          'capabilities': ['renderReady']
+        });
+        await tester.pump();
+        final session = web.messages.last['sessionID'];
+        web.receive({'type': 'bootstrapped', 'sessionID': session});
+        web.receive({'type': 'renderReady', 'sessionID': session});
+        await tester.pump();
+        final view = find.byType(PaywallFlowView);
+        final route = ModalRoute.of(tester.element(view));
+        expect(route!.opaque, isFalse);
+        expect(platform.controller.backgroundColor, Colors.transparent);
+        final surface = tester.widget<ColoredBox>(
+            find.descendant(of: view, matching: find.byType(ColoredBox)).first);
+        expect(surface.color, Colors.transparent);
+        // 底层路由继续绘制，但覆盖层阻止触摸传给宿主。
+        expect(find.text('Open'), findsOneWidget);
+        await tester.tapAt(tester.getCenter(find.text('Open')));
+        await tester.pump();
+        expect(created.length, 1);
+      }
       if (mode == 'halfSheetLocked') {
         expect(find.byType(PaywallSheetView), findsOneWidget);
         created.first.close(); // 锁定页普通关闭无效。
         await tester.pump();
         expect(presentation.committed, isTrue);
       }
+      created.first.close(force: true);
       created.first.close(force: true);
       await tester.pump(const Duration(milliseconds: 50));
       expect(created.length, 1); // 尚未退场，不能创建第二墙。

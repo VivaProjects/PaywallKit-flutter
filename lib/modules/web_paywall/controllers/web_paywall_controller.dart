@@ -7,6 +7,7 @@ import '../services/web_paywall_diagnostics.dart';
 import '../services/web_paywall_interaction_policy.dart';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../paywall_renderer/models/paywall_store_product.dart';
@@ -42,6 +43,7 @@ class WebPaywallController {
       this.onInteraction,
       this.requiresRenderReady = false,
       this.keepSurfaceAlive = false,
+      this.transparentBackground = false,
       required this.allowsDismiss,
       required this.dismiss,
       required this.openLegal,
@@ -82,7 +84,8 @@ class WebPaywallController {
         allowsDismiss,
         requiresRenderReady,
         requiresStoreProducts,
-        allowsStoreActions
+        allowsStoreActions,
+        transparentBackground
       ]);
   PaywallPurchaseBridge bridge;
   final WebPaywallSessionPolicy? sessionPolicy;
@@ -97,6 +100,9 @@ class WebPaywallController {
 
   /// Android 常驻表面由会话持有，失效时与桥接资源一起释放。
   final bool keepSurfaceAlive;
+
+  /// 创建时冻结透明表面；预加载复用必须使用相同配置。
+  final bool transparentBackground;
   VoidCallback? releaseSurface;
   final contentHeight = ValueNotifier<double?>(null);
   bool _attached = false;
@@ -325,6 +331,10 @@ class WebPaywallController {
   /// 保持桥通道、导航代理和交互策略在首次导航前注册完成。
   Future<void> _configureWebView() async {
     try {
+      if (transparentBackground) {
+        await webView.setBackgroundColor(const Color(0x00000000));
+        if (!_active) return;
+      }
       await webView.setJavaScriptMode(JavaScriptMode.unrestricted);
       if (!_active) return;
       await webView.setNavigationDelegate(NavigationDelegate(

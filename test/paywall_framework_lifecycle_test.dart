@@ -24,10 +24,12 @@ PaywallClient makeClient() => PaywallClient(
         fetch: (_) async => configuration(fixtures.document('page'))));
 
 PaywallFlowController makeFlow(PaywallClient client,
-        {Future<PaywallSessionInput> Function(WebPaywallDocument)? prepare}) =>
+        {Future<PaywallSessionInput> Function(WebPaywallDocument)? prepare,
+        WebPaywallPresentation? presentation}) =>
     PaywallFlowController(
         client: client,
         placement: 'banner',
+        presentationOverride: presentation,
         openLegal: (_) {},
         resourceCache: WebPaywallResourceCache(
             directory: () async => throw StateError('remote')),
@@ -44,42 +46,48 @@ Future<void> frames(WidgetTester tester) async {
 void main() {
   setUp(() => WebViewPlatform.instance = FakeWebViewPlatform());
 
-  testWidgets(
-      'presenter uses supplied nested navigator and preserves covering route',
-      (tester) async {
-    final nested = GlobalKey<NavigatorState>();
-    final root = GlobalKey<NavigatorState>();
-    final coordinator = PaywallPresentationController();
-    final client = makeClient();
-    late PaywallFlowController flow;
-    await tester.pumpWidget(MaterialApp(
-        navigatorKey: root,
-        home: Navigator(
-            key: nested,
-            onGenerateRoute: (_) => MaterialPageRoute<void>(
-                builder: (_) => const Scaffold(body: Text('nested home'))))));
-    final presenter = PaywallPresenter(
-        controller: coordinator, navigator: nested.currentState!);
-    final result = presenter.present(
-        placement: 'banner', create: (_) => flow = makeFlow(client));
-    await frames(tester);
-    expect(root.currentState!.canPop(), isFalse);
-    expect(nested.currentState!.canPop(), isTrue);
-    final legal = MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('legal')));
-    unawaited(nested.currentState!.push(legal));
-    await frames(tester);
-    coordinator.dispose();
-    await frames(tester);
-    expect(await result, isNull);
-    expect(find.text('legal'), findsOneWidget);
-    expect(flow.isUsable, isFalse);
-    nested.currentState!.pop();
-    await frames(tester);
-    expect(nested.currentState!.canPop(), isFalse);
-    await tester.pumpWidget(const SizedBox());
-    client.dispose();
-  });
+  for (final mode in [
+    WebPaywallPresentation.fullScreen,
+    WebPaywallPresentation.overlay
+  ]) {
+    testWidgets(
+        '$mode presenter uses supplied nested navigator and preserves covering route',
+        (tester) async {
+      final nested = GlobalKey<NavigatorState>();
+      final root = GlobalKey<NavigatorState>();
+      final coordinator = PaywallPresentationController();
+      final client = makeClient();
+      late PaywallFlowController flow;
+      await tester.pumpWidget(MaterialApp(
+          navigatorKey: root,
+          home: Navigator(
+              key: nested,
+              onGenerateRoute: (_) => MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(body: Text('nested home'))))));
+      final presenter = PaywallPresenter(
+          controller: coordinator, navigator: nested.currentState!);
+      final result = presenter.present(
+          placement: 'banner',
+          create: (_) => flow = makeFlow(client, presentation: mode));
+      await frames(tester);
+      expect(root.currentState!.canPop(), isFalse);
+      expect(nested.currentState!.canPop(), isTrue);
+      final legal = MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('legal')));
+      unawaited(nested.currentState!.push(legal));
+      await frames(tester);
+      coordinator.dispose();
+      await frames(tester);
+      expect(await result, isNull);
+      expect(find.text('legal'), findsOneWidget);
+      expect(flow.isUsable, isFalse);
+      nested.currentState!.pop();
+      await frames(tester);
+      expect(nested.currentState!.canPop(), isFalse);
+      await tester.pumpWidget(const SizedBox());
+      client.dispose();
+    });
+  }
 
   testWidgets(
       'unmounting host cancels preparation and ignores late eligibility result',
