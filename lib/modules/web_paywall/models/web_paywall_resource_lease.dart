@@ -1,10 +1,12 @@
 import 'dart:io';
+import '../services/web_paywall_disk_cache.dart';
 
 /// 会话使用期间锁定资源目录，结束时显式归还。
 class WebPaywallResourceLease {
   WebPaywallResourceLease(this.directory, this._release) {
     final key = directory.absolute.path;
     _active[key] = (_active[key] ?? 0) + 1;
+    WebPaywallDiskCache.retain(directory);
   }
   static final _active = <String, int>{};
   static bool isInUse(Directory directory) =>
@@ -25,6 +27,10 @@ class WebPaywallResourceLease {
       _active.remove(key);
     else
       _active[key] = count;
-    _release();
+    try {
+      _release();
+    } finally {
+      WebPaywallDiskCache.release(directory);
+    }
   }
 }

@@ -442,6 +442,7 @@ class PaywallQueryRuntime {
     _clients.remove(client);
     if (_clients.isNotEmpty) return;
     _disposed = true;
+    snapshots.dispose();
     _cancelled.complete();
     attribution.dispose();
     _progress.add(null);

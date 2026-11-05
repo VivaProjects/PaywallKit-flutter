@@ -34,8 +34,21 @@ class PaywallHistoryStore {
     await archive.pruneOnOpen();
     final file = await _index(request, placement, document.documentId);
     final records = await _records(file);
-    if (records.any((record) =>
-        (record['document'] as Map)['revision'] == document.revision)) return;
+    final existing = records
+        .where((record) =>
+            (record['document'] as Map)['revision'] == document.revision)
+        .toList();
+    if (existing.isNotEmpty) {
+      try {
+        await archive
+            .open(Map<String, dynamic>.from(existing.first['document'] as Map));
+        return;
+      } on FileSystemException {
+        // 已被容量或闲置策略回收的版本，成功展示后重新归档。
+        records.removeWhere((record) =>
+            (record['document'] as Map)['revision'] == document.revision);
+      }
+    }
     await archive.archive(document, isCurrent: isCurrent);
     if (!isCurrent()) return;
     records.add({

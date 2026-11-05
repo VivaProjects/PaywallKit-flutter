@@ -83,9 +83,12 @@ class WebPaywallDocument {
         (allowedOrigins != null && !allowedOrigins.contains(uri.origin)) ||
         refs is! List ||
         refs.isEmpty ||
-        refs.any((ref) => ref is! String) ||
+        refs.length > 100 ||
+        refs.any((ref) =>
+            ref is! String || ref.trim().isEmpty || ref.length > 256) ||
         refs.toSet().length != refs.length ||
-        refs.any((ref) => !catalog.productRefs.contains(ref)) ||
+        (!catalog.allowsDocumentProducts &&
+            refs.any((ref) => !catalog.productRefs.contains(ref))) ||
         initial is! String ||
         !refs.contains(initial)) {
       throw const FormatException('Invalid web paywall document');

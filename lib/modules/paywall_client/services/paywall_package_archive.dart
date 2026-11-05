@@ -10,8 +10,9 @@ import '../../web_paywall/services/web_paywall_resource_cache.dart';
 import 'paywall_storage.dart';
 import 'paywall_archive_queue.dart';
 import '../../web_paywall/services/web_paywall_diagnostics.dart';
+import '../../web_paywall/services/web_paywall_disk_cache.dart';
 
-/// 独立归档完整包，普通资源缓存清理不会删除兜底或成功版本。
+/// 独立归档完整包，成功历史参与统一预算，专用兜底仓库独立保留。
 class PaywallPackageArchive {
   PaywallPackageArchive(
       {required this.directory,
@@ -29,6 +30,13 @@ class PaywallPackageArchive {
   final String? developmentHTTPOrigin;
   final WebPaywallResourceCache cache;
   final _queue = PaywallArchiveQueue();
+
+  /// 完整包仓库登记到共享预算，兜底目录在初始化时显式排除。
+  Future<Directory> _root() async {
+    final root = await directory();
+    WebPaywallDiskCache.register(Directory('${root.path}/packages'));
+    return root;
+  }
 
   /// 包的来源和目录使用当前宿主声明复验，历史不能扩大授权范围。
   WebPaywallDocument document(Map<String, dynamic> value) =>
@@ -58,32 +66,37 @@ class PaywallPackageArchive {
   Future<WebPaywallDocument> _archive(WebPaywallDocument source,
       bool Function()? isCurrent, WebPaywallResourceLease? resource) async {
     final validated = document(WebPaywallPackage.identity(source));
-    final root = await directory();
+    final root = await _root();
     final key = PaywallStorage.digest(WebPaywallPackage.identity(validated));
     final destination = Directory('${root.path}/packages/$key');
-    _protectDuringPrune(root, key);
+    WebPaywallDiskCache.retain(destination);
     try {
-      return await open(WebPaywallPackage.identity(validated));
-    } catch (_) {/* 缺失或损坏包重新校验下载。 */}
-    if (resource?.isReleased == true) throw StateError('Released resource');
-    final lease = resource ??
-        await cache.prepare(source, environment,
-            timeout: const Duration(seconds: 120));
-    Directory? temp;
-    try {
-      await destination.parent.create(recursive: true);
-      temp = await destination.parent.createTemp('write-');
-      await WebPaywallDiagnostics.measure(environment, 'archive.copy_verify',
-          () => _copyAndVerify(lease.directory, temp!, validated),
-          detail: 'key=$key');
-      if (isCurrent != null && !isCurrent())
-        throw StateError('Stale package archive');
-      await _replace(temp, destination);
-      return validated.withLocalDirectory(destination);
+      _protectDuringPrune(root, key);
+      try {
+        return await open(WebPaywallPackage.identity(validated));
+      } catch (_) {/* 缺失或损坏包重新校验下载。 */}
+      if (resource?.isReleased == true) throw StateError('Released resource');
+      final lease = resource ??
+          await cache.prepare(source, environment,
+              timeout: const Duration(seconds: 120));
+      Directory? temp;
+      try {
+        await destination.parent.create(recursive: true);
+        temp = await destination.parent.createTemp('write-');
+        await WebPaywallDiagnostics.measure(environment, 'archive.copy_verify',
+            () => _copyAndVerify(lease.directory, temp!, validated),
+            detail: 'key=$key');
+        if (isCurrent != null && !isCurrent())
+          throw StateError('Stale package archive');
+        await _replace(temp, destination);
+        return validated.withLocalDirectory(destination);
+      } finally {
+        if (resource == null) lease.release();
+        if (temp != null && await temp.exists())
+          await temp.delete(recursive: true);
+      }
     } finally {
-      if (resource == null) lease.release();
-      if (temp != null && await temp.exists())
-        await temp.delete(recursive: true);
+      WebPaywallDiskCache.release(destination);
     }
   }
 
@@ -127,17 +140,22 @@ class PaywallPackageArchive {
     if (preparation != null && runtimeType != PaywallPackageArchive)
       return open(identity);
     final parsed = document(identity);
-    final root = await directory();
+    final root = await _root();
     final target =
         Directory('${root.path}/packages/${PaywallStorage.digest(identity)}');
-    _protectDuringPrune(root, PaywallStorage.digest(identity));
-    if (preparation == null) {
-      await cache.verifyDirectory(target, parsed, environment);
-    } else {
-      await preparation.verify(target, parsed, environment, cache: cache);
-      document(identity);
+    WebPaywallDiskCache.retain(target);
+    try {
+      _protectDuringPrune(root, PaywallStorage.digest(identity));
+      if (preparation == null) {
+        await cache.verifyDirectory(target, parsed, environment);
+      } else {
+        await preparation.verify(target, parsed, environment, cache: cache);
+        document(identity);
+      }
+      return parsed.withLocalDirectory(target);
+    } finally {
+      WebPaywallDiskCache.release(target);
     }
-    return parsed.withLocalDirectory(target);
   }
 
   /// Flutter asset 包按 manifest 提取到私有目录，再逐文件验证后使用。
@@ -164,7 +182,7 @@ class PaywallPackageArchive {
         WebPaywallPackage.documentForEnvironment(manifest, environment);
     final parsed = document(identity);
     final package = WebPaywallPackage.parse(bytes, identity, environment);
-    final root = await directory();
+    final root = await _root();
     final target =
         Directory('${root.path}/bundled/${PaywallStorage.digest(identity)}');
     try {
@@ -239,7 +257,7 @@ class PaywallPackageArchive {
 
   /// 每个进程只扫描一次；调用者可等待维护结束或在后台接收错误。
   Future<void> pruneOnOpen() async {
-    final root = await directory();
+    final root = await _root();
     await _opened.putIfAbsent(root.absolute.path, () async {
       _pruneReaders.putIfAbsent(root.absolute.path, () => <String>{});
       try {

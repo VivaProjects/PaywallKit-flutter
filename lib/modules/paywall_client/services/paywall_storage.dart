@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
+import '../../web_paywall/services/web_paywall_disk_cache.dart';
 
 /// SDK 私有持久目录；业务仓库各自维护键与状态，不借用资源 LRU。
 class PaywallStorage {
@@ -30,6 +31,7 @@ class PaywallStorage {
     await target.create(recursive: true);
     if (await target.resolveSymbolicLinks() != target.absolute.path)
       throw const FileSystemException('Unsafe store');
+    WebPaywallDiskCache.registerBase(root);
     return target;
   }
 

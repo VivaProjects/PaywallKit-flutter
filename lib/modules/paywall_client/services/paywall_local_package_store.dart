@@ -8,6 +8,7 @@ import 'paywall_package_archive.dart';
 import 'paywall_storage.dart';
 import 'paywall_http.dart';
 import '../../web_paywall/services/web_paywall_resource_preparation.dart';
+import '../../web_paywall/services/web_paywall_disk_cache.dart';
 
 /// 本地入口先选择已冻结更新包，再退内置包；打开页面从不等待网络。
 class PaywallLocalPackageStore {
@@ -42,6 +43,8 @@ class PaywallLocalPackageStore {
 
   /// 原子状态中保留最高版本、拒绝列表和显式点位开关。
   Future<void> _restore() async {
+    WebPaywallDiskCache.exclude(
+        Directory('${(await archive.directory()).path}/packages'));
     try {
       _state = await PaywallStorage.read(await _file());
       List<int>.from(_state['rejected'] as List? ?? []);

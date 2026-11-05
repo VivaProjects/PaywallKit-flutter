@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'web_paywall_resource_writer.dart';
+import 'web_paywall_disk_cache.dart';
 import 'web_paywall_resource_verifier.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
@@ -57,8 +58,14 @@ class WebPaywallResourceCache {
     if (manifest != null)
       WebPaywallPackage.parse(manifest, identity, environment);
     if (document.localDirectory != null) {
-      await verifyDirectory(document.localDirectory!, document, environment);
-      return WebPaywallResourceLease(document.localDirectory!, () {});
+      final lease = WebPaywallResourceLease(document.localDirectory!, () {});
+      try {
+        await verifyDirectory(document.localDirectory!, document, environment);
+        return lease;
+      } catch (_) {
+        lease.release();
+        rethrow;
+      }
     }
     final key = sha256
         .convert(utf8.encode(jsonEncode([identity, environment])))
@@ -102,7 +109,12 @@ class WebPaywallResourceCache {
     try {
       final root = await _storageRoot();
       final directory = Directory('${root.path}/$key');
-      await verifyDirectory(directory, document, environment);
+      WebPaywallDiskCache.retain(directory);
+      try {
+        await verifyDirectory(directory, document, environment);
+      } finally {
+        WebPaywallDiskCache.release(directory);
+      }
       _leases[key] = (_leases[key] ?? 0) + 1;
       return WebPaywallResourceLease(
           directory, () => _release(key, environment));
@@ -148,6 +160,7 @@ class WebPaywallResourceCache {
         await entity.delete(recursive: true);
       }
     }
+    WebPaywallDiskCache.registerBase(root);
     return root;
   }
 
@@ -167,30 +180,35 @@ class WebPaywallResourceCache {
       String environment, Duration timeout, List<int>? manifest) async {
     final root = await _storageRoot();
     final directory = Directory('${root.path}/$key');
+    WebPaywallDiskCache.retain(directory);
     try {
-      await _verify(directory, identity, environment);
-      await File('${directory.path}/package.json')
-          .setLastModified(DateTime.now());
-      WebPaywallDiagnostics.log(environment, "resource.hit", "key=$key");
-      return directory;
-    } catch (error) {
-      WebPaywallDiagnostics.log(environment, "resource.miss", "key=$key");
-      if (await directory.exists()) {
-        WebPaywallDiagnostics.log(
-            environment, "resource.invalid", "key=$key error=$error");
-        if ((_leases[key] ?? 0) > 0) rethrow;
-        await directory.delete(recursive: true);
+      try {
+        await _verify(directory, identity, environment);
+        await File('${directory.path}/package.json')
+            .setLastModified(DateTime.now());
+        WebPaywallDiagnostics.log(environment, "resource.hit", "key=$key");
+        return directory;
+      } catch (error) {
+        WebPaywallDiagnostics.log(environment, "resource.miss", "key=$key");
+        if (await directory.exists()) {
+          WebPaywallDiagnostics.log(
+              environment, "resource.invalid", "key=$key error=$error");
+          if ((_leases[key] ?? 0) > 0) rethrow;
+          await directory.delete(recursive: true);
+        }
       }
-    }
-    // 两个页面并行，每页内部最多四个资源请求。
-    WebPaywallDiagnostics.log(
-        environment, "resource.download_wait", "key=$key active=$_downloads");
-    await _acquire();
-    try {
-      return await _download(
-          root, directory, identity, environment, timeout, manifest);
+      // 两个页面并行，每页内部最多四个资源请求。
+      WebPaywallDiagnostics.log(
+          environment, "resource.download_wait", "key=$key active=$_downloads");
+      await _acquire();
+      try {
+        return await _download(
+            root, directory, identity, environment, timeout, manifest);
+      } finally {
+        _finish();
+      }
     } finally {
-      _finish();
+      WebPaywallDiskCache.release(directory);
     }
   }
 
