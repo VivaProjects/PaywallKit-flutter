@@ -25,7 +25,14 @@ void main() {
     layout.report(500);
     await tester.pump(const Duration(milliseconds: 210));
     expect(layout.height.value, 300);
+    layout.layoutWidth(400.5);
+    layout.report(450);
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(layout.height.value, 300);
     layout.layoutWidth(600);
+    await tester.pump(const Duration(milliseconds: 210));
+    expect(layout.height.value, 300);
+    layout.report(500);
     await tester.pump(const Duration(milliseconds: 210));
     expect(layout.height.value, 500);
     layout.dispose();

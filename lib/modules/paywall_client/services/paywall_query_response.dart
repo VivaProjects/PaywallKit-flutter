@@ -277,9 +277,7 @@ class PaywallQueryResponse {
           allowedOrigins: allowedOrigins,
           catalog: catalog(),
           developmentHTTPOrigin:
-              !const bool.fromEnvironment('dart.vm.product') &&
-                      !const bool.fromEnvironment('dart.vm.profile') &&
-                      request.environment.runtimeEnvironment.name == 'test'
+              request.environment.runtimeEnvironment.name == 'test'
                   ? developmentHTTPOrigin
                   : null);
 }

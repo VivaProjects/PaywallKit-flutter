@@ -5,37 +5,48 @@ import 'package:flutter/foundation.dart';
 class PaywallSheetController {
   final height = ValueNotifier<double?>(null);
   final dragOffset = ValueNotifier(0.0);
-  double? _width, _reported;
+  double? _width;
+  bool _awaitingHeight = false;
   Timer? _timer;
 
   /// 真实宽度变化解除高度锁，竖向手势只移动已渲染表面。
   void layoutWidth(double width) {
-    if (_width == width) return;
+    if (!width.isFinite ||
+        width <= 0 ||
+        (_width != null && (width - _width!).abs() < 1)) return;
     if (_width == null) {
       _width = width;
       return;
     }
     _width = width;
-    height.value = null;
-    if (_reported != null) report(_reported!);
+    _timer?.cancel();
+    _awaitingHeight = true;
   }
 
   /// 200ms 内连续上报合并，确定后不因 Sheet 尺寸变化反复重排。
   void report(double value) {
     if (!value.isFinite || value <= 0 || value > 100000) return;
-    _reported = value;
-    if (height.value != null) return;
+    if (height.value != null && !_awaitingHeight) return;
     _timer?.cancel();
-    _timer =
-        Timer(const Duration(milliseconds: 200), () => height.value = value);
+    _timer = Timer(const Duration(milliseconds: 200), () {
+      _awaitingHeight = false;
+      height.value = value;
+    });
   }
 
   /// 预渲染已经得到内容高度时直接带入，避免先大后小的闪动。
   void seed(double? value) {
     if (value == null || !value.isFinite || value <= 0 || value > 100000)
       return;
-    _reported = value;
+    _timer?.cancel();
+    _awaitingHeight = false;
     height.value = value;
+  }
+
+  void reset() {
+    _timer?.cancel();
+    _awaitingHeight = false;
+    height.value = null;
   }
 
   /// 释放延迟定高任务，退出后不得继续修改页面状态。

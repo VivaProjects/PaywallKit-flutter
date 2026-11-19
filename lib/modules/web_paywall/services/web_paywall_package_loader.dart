@@ -22,11 +22,7 @@ class WebPaywallPackageLoader {
       required Set<String>? allowedOrigins,
       required PaywallCatalog catalog,
       String? developmentHTTPOrigin}) async {
-    final localOrigin = environment == 'test' &&
-            !const bool.fromEnvironment('dart.vm.product') &&
-            !const bool.fromEnvironment('dart.vm.profile')
-        ? developmentHTTPOrigin
-        : null;
+    final localOrigin = environment == 'test' ? developmentHTTPOrigin : null;
     if (uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||
@@ -51,6 +47,7 @@ class WebPaywallPackageLoader {
     final document = WebPaywallDocument.parse(payload,
         allowedOrigins: allowedOrigins,
         catalog: catalog,
+        runtimeEnvironment: environment,
         developmentHTTPOrigin: localOrigin);
     WebPaywallPackage.parse(utf8.encode(raw), payload, environment);
     final lease = await resourceCache.prepare(document, environment,

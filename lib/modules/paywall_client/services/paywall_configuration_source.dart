@@ -29,11 +29,9 @@ class PaywallConfigurationSource {
   final Future<String> Function(PaywallConfigurationRequest)? fetch;
   final Future<Directory> Function()? directory;
 
-  /// 只在 Debug/Test 放行显式开发来源，发布环境始终要求 HTTPS。
+  /// 仅测试运行环境放行宿主指定的 HTTP 来源。
   String? developmentOrigin(PaywallConfigurationRequest request) =>
-      !const bool.fromEnvironment('dart.vm.product') &&
-              !const bool.fromEnvironment('dart.vm.profile') &&
-              request.environment.runtimeEnvironment.name == 'test'
+      request.environment.runtimeEnvironment.name == 'test'
           ? developmentHTTPOrigin
           : null;
 
@@ -56,6 +54,7 @@ class PaywallConfigurationSource {
     return WebPaywallConfiguration.parse(await file.readAsString(),
         allowedOrigins: allowedOrigins,
         catalogs: catalogs(),
+        runtimeEnvironment: request.environment.runtimeEnvironment.name,
         developmentHTTPOrigin: developmentOrigin(request));
   }
 
@@ -68,6 +67,7 @@ class PaywallConfigurationSource {
         WebPaywallConfiguration.parse(raw,
             allowedOrigins: allowedOrigins,
             catalogs: catalogSnapshot,
+            runtimeEnvironment: request.environment.runtimeEnvironment.name,
             developmentHTTPOrigin: developmentOrigin(request));
     try {
       WebPaywallDiagnostics.log(request.environment.runtimeEnvironment.name,

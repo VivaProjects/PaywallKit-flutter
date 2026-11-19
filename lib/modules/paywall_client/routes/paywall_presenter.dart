@@ -73,7 +73,7 @@ class PaywallPresenter {
     controller.current = flow;
     if (preload != null) {
       flow = preload.consume(fresh.client, fresh.placement,
-          cacheIdentity: identity);
+          cacheIdentity: identity, selectedPlacement: fresh.selectedPlacement);
       flow?.bindPresentationCallbacks(fresh);
       fresh.dispose();
       if (flow == null) {
@@ -84,8 +84,8 @@ class PaywallPresenter {
     } else if (waits) {
       controller.preparation.start(flow, cacheIdentity: identity);
       await _awaitReady(flow);
-      flow = controller.preparation
-          .consume(flow.client, flow.placement, cacheIdentity: identity);
+      flow = controller.preparation.consume(flow.client, flow.placement,
+          cacheIdentity: identity, selectedPlacement: fresh.selectedPlacement);
       if (flow == null) return null;
     } else if (!presentsImmediately) {
       await Future.any([flow.load(), controller.cancellation]);

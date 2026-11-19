@@ -47,7 +47,7 @@ if (isNormal) client.enableRemoteUpdates();
 
 默认环境由平台插件采集语言、机型、用户可见应用版本。iOS 15+ 自动读取 StoreKit 账户国家并监听变化；低版本无法取得时为空。Android 不把设备地区当商店国家，可通过 `environment` 回调调用 `PaywallEnvironmentProvider.capture(storefrontCountry: ...)` 对接宿主 Billing 服务，并传入 `storefrontChanges` 流。国家只接受空值或三位字母，统一大写。`runtimeEnvironment` 默认 `test`，生产必须显式配置；环境回调必须返回同一运行环境。
 
-POST 使用 `conditions.channel/version/device_type/language/country/os/isPad`。接口仅返回点位与 `h5Url`，商品绑定和版本从对应 `package.json` 读取；完整资源校验后才进入配置。坏页面只影响对应点位。`allowedOrigins: null` 显式关闭页面白名单，空集合拒绝所有页面。开发 HTTP 仅 Debug/Test 且来源与 `developmentHTTPOrigin` 完全一致时开放。
+POST 使用 `conditions.channel/version/device_type/language/country/os/isPad`。接口仅返回点位与 `h5Url`，商品绑定和版本从对应 `package.json` 读取；完整资源校验后才进入配置。坏页面只影响对应点位。`allowedOrigins: null` 显式关闭页面白名单，空集合拒绝所有页面。开发 HTTP 仅运行环境为 test 且来源与 `developmentHTTPOrigin` 完全一致时开放，适用于 Debug、Profile 和 Release。
 
 标准 GET 配置可使用 `PaywallClient(configuration: PaywallConfigurationSource(...))`，通过 `PaywallRequestParameters(environment: ..., additional: ...).request(endpoint)` 生成稳定排序的参数。附加字段不能覆盖标准环境参数。自定义 `fetch` 对接宿主网络层时，宿主必须保留超时、响应大小、来源与重定向限制。
 
@@ -157,3 +157,5 @@ POST 的 `conditions.os` 为 `"iOS"` 或 `"Android"`，`conditions.isPad` 为 JS
 ```json
 {"conditions":{"channel":"organic","version":"1.0","device_type":"iPhone17,1","language":"en-US","country":"USA","os":"iOS","isPad":false}}
 ```
+
+已有点位收到不同 documentId 的完整新包且归档成功后，客户端通过 `onReplacementStaged(current, replacement, channel)` 通知宿主。宿主可将回调中的 `replacement` 传入新建的 `PaywallFlowController(selectedPlacement: replacement, ...)`。预加载和展示须使用同一客户端、点位及快照实例。普通解析和已打开的会话继续使用原版本。

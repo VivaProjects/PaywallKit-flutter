@@ -37,6 +37,7 @@ class WebPaywallConfiguration {
     required Set<String>? allowedOrigins,
     required Map<String, PaywallCatalog> catalogs,
     String? developmentHTTPOrigin,
+    String? runtimeEnvironment,
   }) {
     if (utf8.encode(source).length > 1000000)
       throw const FormatException('Configuration too large');
@@ -56,7 +57,7 @@ class WebPaywallConfiguration {
     }
     final placements = Map<String, String>.from(raw['placements'] as Map);
     final documents = _documents(raw['paywalls'] as Map, catalogs,
-        allowedOrigins, developmentHTTPOrigin);
+        allowedOrigins, developmentHTTPOrigin, runtimeEnvironment);
     final preload = List<String>.from(raw['preload'] as List);
     final disabled =
         List<String>.from(raw['disabledPlacements'] as List? ?? []);
@@ -74,7 +75,8 @@ class WebPaywallConfiguration {
       Map payload,
       Map<String, PaywallCatalog> catalogs,
       Set<String>? allowedOrigins,
-      String? developmentHTTPOrigin) {
+      String? developmentHTTPOrigin,
+      String? runtimeEnvironment) {
     final payloads = Map<String, dynamic>.from(payload);
     if (payloads.length > maxPages)
       throw const FormatException('Too many pages');
@@ -87,6 +89,7 @@ class WebPaywallConfiguration {
       documents[entry.key] = WebPaywallDocument.parse(data,
           allowedOrigins: allowedOrigins,
           catalog: catalog,
+          runtimeEnvironment: runtimeEnvironment,
           developmentHTTPOrigin: developmentHTTPOrigin);
     }
     return documents;

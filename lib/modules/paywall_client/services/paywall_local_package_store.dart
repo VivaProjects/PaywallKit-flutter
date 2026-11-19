@@ -191,8 +191,6 @@ class PaywallLocalPackageStore {
   /// 描述和包使用同一来源约束，生产环境拒绝开发 HTTP。
   void _validateUrl(Uri uri) {
     final http = archive.environment == 'test' &&
-        !const bool.fromEnvironment('dart.vm.product') &&
-        !const bool.fromEnvironment('dart.vm.profile') &&
         uri.origin == archive.developmentHTTPOrigin;
     if (uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||

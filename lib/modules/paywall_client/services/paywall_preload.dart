@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../controllers/paywall_flow_controller.dart';
 import 'paywall_client.dart';
+import '../models/paywall_placement.dart';
 
 /// 单次可消费的预渲染句柄；必须配合隐藏准备视图提供真实布局空间。
 class PaywallPreload {
@@ -46,12 +47,13 @@ class PaywallPreload {
 
   /// 只有同一 Client、入口和资格身份可接管，交接后句柄不再持有页面。
   PaywallFlowController? consume(PaywallClient client, String placement,
-      {Object cacheIdentity = 0}) {
+      {Object cacheIdentity = 0, PaywallPlacement? selectedPlacement}) {
     final value = page.value;
     if (!isReady ||
         value == null ||
         !identical(value.client, client) ||
         value.placement != placement ||
+        !identical(value.selectedPlacement, selectedPlacement) ||
         _identity != cacheIdentity ||
         client.isPlacementDisabled(placement)) return null;
     _consumed = true;

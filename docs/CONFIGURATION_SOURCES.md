@@ -56,9 +56,9 @@ POST requests do not migrate legacy URL-only caches. GET sources still read thei
 
 No H5 bridge payload or Flutter API is changed.
 
-## Local Debug testing
+## Local server testing
 
-`PaywallQueryConfiguration(developmentHTTPOrigin:)` explicitly permits one HTTP origin for the query, package metadata, configuration validation and fallback update path in Debug + Test only. Release or production ignores this option. Page packages still require complete resource hashes and matching product bindings. The host must supply local networking permission and deploy complete immutable packages, not source directories.
+`PaywallQueryConfiguration(developmentHTTPOrigin:)` explicitly permits one HTTP origin for the query, package metadata, configuration validation and fallback update path in the test runtime environment, including Release builds. Production requires HTTPS. Page packages still require complete resource hashes and matching product bindings. The host must supply local networking permission and deploy complete immutable packages, not source directories.
 
 ### 查询设备参数
 

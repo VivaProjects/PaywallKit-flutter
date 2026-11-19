@@ -45,7 +45,7 @@ class PaywallQueryRuntime {
   final PaywallStorage storage;
   late final PaywallQueryAttribution attribution;
   late final PaywallQuerySnapshots snapshots;
-  final _clients = <PaywallClient>{};
+  final _clients = <_QueryClient>{};
   final _active = <String, PaywallPlacement>{};
   final _launch = <String, PaywallPlacement>{};
   final _unavailable = <String>{};
@@ -80,7 +80,7 @@ class PaywallQueryRuntime {
     final source = _source(config.cacheScope);
     // 展示缓存仍由调用 Client 持有，只有查询与点位快照共用。
     final client =
-        PaywallClient(configuration: source, retainedPlacements: retained);
+        _QueryClient(configuration: source, retainedPlacements: retained);
     _clients.add(client);
     client.environmentProvider = config.environment;
     client.attributionReporter = attribution.update;
@@ -379,6 +379,21 @@ class PaywallQueryRuntime {
       _active[name] = value;
       _progress.add(null);
     }
+    final current = _active[name];
+    if (saved &&
+        current != null &&
+        current.document.documentId != doc.documentId) {
+      final channel =
+          jsonDecode(request.body!)['conditions']['channel'] as String;
+      for (final client in _clients.toList()) {
+        try {
+          client.notifyReplacementStaged(
+              _bind(current, client)!, _bind(value, client)!, channel);
+        } catch (error) {
+          _trace('query.replacement_callback_failed', '$error');
+        }
+      }
+    }
     _trace('query.cache_staged', 'placement=$name revision=${doc.revision}');
     return saved;
   }
@@ -455,4 +470,30 @@ class PaywallQueryRuntime {
       configuration.runtimeEnvironment.name,
       event,
       'query=$_diagnosticID $detail');
+}
+
+/// 每个宿主只接收自己的快照，弱引用允许未选用的历史快照被回收。
+class _QueryClient extends PaywallClient {
+  _QueryClient(
+      {required super.configuration, required super.retainedPlacements});
+  final _replacements = Expando<bool>();
+
+  @override
+  bool acceptsReplacement(PaywallPlacement value, String name) =>
+      value.name == name && _replacements[value] == true && !_released;
+  bool _released = false;
+
+  void notifyReplacementStaged(
+      PaywallPlacement current, PaywallPlacement replacement, String channel) {
+    final callback = onReplacementStaged;
+    if (_released || callback == null) return;
+    _replacements[replacement] = true;
+    callback(current, replacement, channel);
+  }
+
+  @override
+  void dispose() {
+    _released = true;
+    super.dispose();
+  }
 }

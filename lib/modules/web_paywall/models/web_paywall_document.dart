@@ -43,7 +43,8 @@ class WebPaywallDocument {
   static WebPaywallDocument parse(Map<String, dynamic> data,
       {required Set<String>? allowedOrigins,
       required PaywallCatalog catalog,
-      String? developmentHTTPOrigin}) {
+      String? developmentHTTPOrigin,
+      String? runtimeEnvironment}) {
     final uri = Uri.tryParse(data['pageUrl'] is String ? data['pageUrl'] : '');
     final refs = data['productRefs'];
     final documentId = data['documentId'];
@@ -59,7 +60,10 @@ class WebPaywallDocument {
       'productRefs',
       'initialProductRef'
     };
-    if (jsonEncode(data).length > 256000 ||
+    if ((runtimeEnvironment != null &&
+            runtimeEnvironment != 'test' &&
+            runtimeEnvironment != 'production') ||
+        jsonEncode(data).length > 256000 ||
         data.keys.toSet().difference(keys).isNotEmpty ||
         data.keys.length != keys.length ||
         data['kind'] != 'web-paywall' ||
@@ -71,12 +75,14 @@ class WebPaywallDocument {
         catalogKey is! String ||
         catalogKey.isEmpty ||
         uri == null ||
+        uri.host.isEmpty ||
         (uri.scheme != 'https' &&
             !(uri.scheme == 'http' &&
-                !const bool.fromEnvironment('dart.vm.product') &&
-                !const bool.fromEnvironment('dart.vm.profile') &&
+                (runtimeEnvironment == 'test' ||
+                    runtimeEnvironment == null &&
+                        !const bool.fromEnvironment('dart.vm.product') &&
+                        !const bool.fromEnvironment('dart.vm.profile')) &&
                 uri.origin == developmentHTTPOrigin)) ||
-        uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasFragment ||
         uri.hasQuery ||

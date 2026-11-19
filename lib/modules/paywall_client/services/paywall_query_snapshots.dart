@@ -148,6 +148,7 @@ class PaywallQuerySnapshots {
         record['configuration'] as String,
         allowedOrigins: configuration.allowedOrigins,
         catalogs: {'default': catalog()},
+        runtimeEnvironment: configuration.runtimeEnvironment.name,
         developmentHTTPOrigin: configuration.developmentHTTPOrigin);
     final document = parsed.documentForPlacement(name);
     if (document == null)
@@ -250,6 +251,7 @@ class PaywallQuerySnapshots {
     final parsed = WebPaywallConfiguration.parse(raw,
         allowedOrigins: configuration.allowedOrigins,
         catalogs: {'default': catalog()},
+        runtimeEnvironment: configuration.runtimeEnvironment.name,
         developmentHTTPOrigin: configuration.developmentHTTPOrigin);
     final doc = parsed.documentForPlacement(name);
     if (doc == null) return;

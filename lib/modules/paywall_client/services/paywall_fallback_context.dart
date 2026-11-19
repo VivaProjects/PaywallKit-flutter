@@ -10,6 +10,7 @@ class PaywallFallbackContext {
   PaywallFallbackContext(
       {required this.client,
       required this.placement,
+      this.replacement,
       this.timeout = const Duration(seconds: 12)})
       : deadline = DateTime.now().add(timeout) {
     store = client.localPackages;
@@ -18,6 +19,7 @@ class PaywallFallbackContext {
   final PaywallClient client;
   final String placement;
   final Duration timeout;
+  final PaywallPlacement? replacement;
   DateTime deadline;
   PaywallLocalPackageStore? store;
   PaywallPlacement? current;
@@ -33,6 +35,13 @@ class PaywallFallbackContext {
       {WebPaywallResourcePreparation? preparation}) async {
     await store?.initialize();
     _checkDisabled();
+    final staged = replacement;
+    if (staged != null) {
+      if (!client.acceptsReplacement(staged, placement))
+        throw PaywallFailure.configuration;
+      local = false;
+      return current = selected = staged;
+    }
     if (local) {
       await client.restoreQuery(placement: placement, preparation: preparation);
       final launch = client.queryRestore == null

@@ -90,12 +90,9 @@ void main() {
     final trash = Directory('${path(orphan).path}.trash-123');
     await trash.create(recursive: true);
     final gate = Completer<void>();
-    var calls = 0;
-    final archive = PaywallPackageArchive(
-        directory: () async {
-          if (++calls == 2) await gate.future;
-          return root;
-        },
+
+    final archive = GatedPruneArchive(gate.future,
+        directory: () async => root,
         environment: 'test',
         catalog: () =>
             PaywallCatalog(productRefs: ['product'], recommendedRef: 'product'),
@@ -202,4 +199,19 @@ void main() {
         throwsA(anything));
     await archive.pruneOnOpen();
   });
+}
+
+/// 只暂停后台清理，状态恢复及并发读取仍走真实目录。
+class GatedPruneArchive extends PaywallPackageArchive {
+  GatedPruneArchive(this.gate,
+      {required super.directory,
+      required super.environment,
+      required super.catalog,
+      required super.allowedOrigins});
+  final Future<void> gate;
+  @override
+  Future<void> pruneOnOpen() async {
+    await gate;
+    await super.pruneOnOpen();
+  }
 }

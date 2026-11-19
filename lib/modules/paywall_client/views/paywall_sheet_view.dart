@@ -33,7 +33,7 @@ class _PaywallSheetViewState extends State<PaywallSheetView> {
   /// 回退更换 WebView 时丢弃旧高度监听，新的页面独立定高。
   void _bindHeight() {
     _contentHeight?.removeListener(_reportHeight);
-    layout.height.value = null;
+    layout.reset();
     final web = widget.controller.web.value;
     _contentHeight = web?.contentHeight;
     if (web == null) return;

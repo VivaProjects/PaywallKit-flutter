@@ -37,6 +37,12 @@ class PaywallClient {
 
   Future<void> Function({String? channel, bool failed})? attributionReporter;
 
+  void Function(PaywallPlacement current, PaywallPlacement replacement,
+      String channel)? onReplacementStaged;
+
+  /// 仅查询客户端颁发的快照可用于准备指定入口。
+  bool acceptsReplacement(PaywallPlacement value, String name) => false;
+
   /// 查询快照准备独立于商品和首屏计时，保留共享运行时实现。
   bool get usesLaunchSnapshot => queryResolve != null;
 
@@ -243,6 +249,7 @@ class PaywallClient {
     final config = WebPaywallConfiguration.parse(value.configuration,
         allowedOrigins: configuration.allowedOrigins,
         catalogs: configuration.catalogs(),
+        runtimeEnvironment: current.environment.runtimeEnvironment.name,
         developmentHTTPOrigin:
             current.environment.runtimeEnvironment.name == 'test'
                 ? configuration.developmentHTTPOrigin
@@ -313,9 +320,11 @@ class PaywallClient {
     final values = <String, dynamic>{};
     final mapping = <String, String>{};
     final modes = <String, String>{};
+    String? runtimeEnvironment;
     for (final name in queryPlacementNames) {
       final value = cachedPlacement(name);
       if (value == null) continue;
+      runtimeEnvironment = value.environment.runtimeEnvironment.name;
       final identity = WebPaywallPackage.identity(value.document);
       final previous = values[value.document.documentId];
       if (previous != null && jsonEncode(previous) != jsonEncode(identity)) {
@@ -336,6 +345,7 @@ class PaywallClient {
         }),
         allowedOrigins: configuration.allowedOrigins,
         catalogs: configuration.catalogs(),
+        runtimeEnvironment: runtimeEnvironment,
         developmentHTTPOrigin: configuration.developmentHTTPOrigin);
   }
 
@@ -371,6 +381,7 @@ class PaywallClient {
 
   /// 宿主释放入口后，不再接收任何未完成的配置结果。
   void dispose() {
+    onReplacementStaged = null;
     if (_disposed) return;
     _disposed = true;
     onDispose?.call();

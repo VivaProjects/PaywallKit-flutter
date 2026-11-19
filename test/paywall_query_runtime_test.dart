@@ -8,6 +8,37 @@ class RealHttpOverrides extends HttpOverrides {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('HTTP query requires the configured origin and test environment', () {
+    const origin = 'http://127.0.0.1:9000';
+    final source = PaywallConfigurationSource(
+        cacheNamespace: 'http',
+        allowedOrigins: null,
+        catalogs: () => {},
+        developmentHTTPOrigin: origin,
+        request: () async => throw UnimplementedError());
+    void validate(String uri, WebPaywallRuntimeEnvironment runtime) {
+      source.validateRequest(PaywallConfigurationRequest(
+          uri: Uri.parse(uri),
+          environment: WebPaywallEnvironment(
+              os: 'Android',
+              language: 'en',
+              deviceModel: 'phone',
+              country: '',
+              appVersion: '1',
+              runtimeEnvironment: runtime)));
+    }
+
+    validate('$origin/query', WebPaywallRuntimeEnvironment.test);
+    expect(
+        () =>
+            validate('$origin/query', WebPaywallRuntimeEnvironment.production),
+        throwsFormatException);
+    expect(
+        () => validate(
+            'http://127.0.0.1:9001/query', WebPaywallRuntimeEnvironment.test),
+        throwsFormatException);
+  });
+
   test(
       'query runtime freezes one request despite attribution storefront and force refresh',
       () => HttpOverrides.runWithHttpOverrides(() async {

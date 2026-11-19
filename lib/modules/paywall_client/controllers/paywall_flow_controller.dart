@@ -30,16 +30,26 @@ class PaywallFlowController {
       this.cacheIdentity = 0,
       this.refreshProductsAfterReuse = false,
       this.presentationOverride,
+      this.selectedPlacement,
       this.copy = const PaywallRuntimeCopy(),
       this.timeout = const Duration(seconds: 12)}) {
+    final snapshot = selectedPlacement;
+    if (snapshot != null && !client.acceptsReplacement(snapshot, placement)) {
+      throw ArgumentError('Invalid replacement for this client and placement');
+    }
     presentation = presentationOverride ??
+        snapshot?.presentation ??
         client.cachedPlacement(placement)?.presentation ??
         WebPaywallPresentation.fullScreen;
     fallback = PaywallFallbackContext(
-        client: client, placement: placement, timeout: timeout);
+        client: client,
+        placement: placement,
+        replacement: snapshot,
+        timeout: timeout);
   }
   final PaywallClient client;
   final String placement;
+  final PaywallPlacement? selectedPlacement;
   final Future<PaywallSessionInput> Function(WebPaywallDocument) prepare;
   void Function(String) openLegal;
   void Function(PaywallSessionEvent)? onEvent;

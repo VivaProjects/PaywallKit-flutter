@@ -169,6 +169,11 @@ void main() {
     platform.controller.receive({'type': 'purchase', 'productRef': 'product'});
     await settle();
     expect(bridge.purchases, 0);
+    expect(
+        preload.consume(client, 'banner',
+            cacheIdentity: 'price-v1',
+            selectedPlacement: preload.page.value!.selected!),
+        isNull);
     expect(preload.consume(client, 'banner', cacheIdentity: 'wrong'), isNull);
     expect(preload.consume(client, 'banner', cacheIdentity: 'price-v1'),
         same(flow));

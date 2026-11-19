@@ -43,6 +43,7 @@ class PaywallPackageArchive {
       WebPaywallDocument.parse(value,
           allowedOrigins: allowedOrigins,
           catalog: catalog(),
+          runtimeEnvironment: environment,
           developmentHTTPOrigin:
               environment == 'test' ? developmentHTTPOrigin : null);
 

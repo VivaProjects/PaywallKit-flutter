@@ -53,7 +53,7 @@ void main() {
                 final doc = WebPaywallDocument.parse({
                   'kind': 'web-paywall',
                   'bridgeVersion': 2,
-                  'documentId': 'page',
+                  'documentId': 'page-v$version',
                   'revision': version,
                   'pageUrl': '$origin/page/v$version/index.html',
                   'catalogKey': 'default',
@@ -117,10 +117,32 @@ void main() {
               first.dispose();
               revision = 2;
               final second = await create();
+              final replacements = <PaywallPlacement>[];
+              final channels = <String>[];
+              second.onReplacementStaged = (old, staged, channel) {
+                if (old.document.revision == 1) replacements.add(staged);
+                channels.add(channel);
+              };
               expect((await second.resolve('settings'))!.document.revision, 1);
               await second.waitForQueryUpdate();
               expect((await second.resolve('settings'))!.document.revision, 1);
               await second.waitForQueryUpdate();
+              expect(channels, ['organic']);
+              final staged = replacements.single;
+              expect(staged.document.revision, 2);
+              expect(staged.document.localDirectory, isNotNull);
+              PaywallFlowController flow(PaywallClient client, String name) =>
+                  PaywallFlowController(
+                      client: client,
+                      placement: name,
+                      selectedPlacement: staged,
+                      prepare: (_) => throw UnimplementedError(),
+                      openLegal: (_) {});
+              final selectedFlow = flow(second, 'settings');
+              expect(await selectedFlow.fallback.resolve(), same(staged));
+              selectedFlow.dispose();
+              expect(() => flow(second, 'wrong'), throwsArgumentError);
+              expect(() => flow(first, 'settings'), throwsArgumentError);
               second.dispose();
               final third = await create();
               expect((await third.resolve('settings'))!.document.revision, 2);
