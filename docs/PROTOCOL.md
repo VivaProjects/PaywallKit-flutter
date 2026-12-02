@@ -33,3 +33,5 @@ Web H5 bootstrap 的 `custom.runtimeEnvironment` 为可选字符串枚举 `test`
 
 
 桥 v2 的标准环境字段平铺在 `custom`，不新增顶层 environment。可协商能力 `deferredProducts` 必须同时声明 `productRequest` / `renderReady`：先空商品 bootstrap，后 productsUpdated。宿主通过 presentationState 通知正式显示/隐藏；所有消息保留当前 sessionID，价格仅来源于商店。旧页仍沿用原握手。
+
+H5 桥 v2 的商品握手、消息大小、缺货与交易门禁见[动态商品协议](../protocol/DYNAMIC_PRODUCTS.md)。

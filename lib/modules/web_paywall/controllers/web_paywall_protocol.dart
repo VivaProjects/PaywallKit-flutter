@@ -2,9 +2,12 @@ part of 'web_paywall_controller.dart';
 
 /// 桥握手和渲染回执与交易动作分离。
 extension WebPaywallProtocol on WebPaywallController {
-  /// 限制消息大小和指令集，且只执行目录中已解析的商品。
+  /// 限制消息大小与指令集。商品请求的上限容纳 100 个最长 ID 的 JSON 转义。
   Future<void> _receive(String raw) async {
-    if (!_active || raw.length > 2048) return;
+    const maxProductRequestBytes = 160 * 1024;
+    if (!_active || raw.length > maxProductRequestBytes) return;
+    final messageBytes = utf8.encode(raw).length;
+    if (messageBytes > maxProductRequestBytes) return;
     Object? decoded;
     try {
       decoded = jsonDecode(raw);
@@ -13,6 +16,7 @@ extension WebPaywallProtocol on WebPaywallController {
     }
     if (decoded is! Map<String, dynamic>) return;
     final type = decoded['type'];
+    if (type != 'productsRequest' && messageBytes > 2048) return;
     if ([
       'ready',
       'productsRequest',
@@ -176,18 +180,9 @@ extension WebPaywallProtocol on WebPaywallController {
       }
       trace("products.loaded",
           "matched=${_products.length} requested=${_requestedProductRefs?.length ?? 0}");
-      // 显式策略要求所有非可选商品就绪；旧页面保留部分商品可展示行为。
-      final requiredRefs = sessionPolicy == null
-          ? <String>[]
-          : _requestedProductRefs!.where(
-              (ref) => !sessionPolicy!.optionalProductRefs.contains(ref));
-      if (environment.waitsForProducts && _products.isEmpty) {
-        _fail("products_empty");
-        return;
-      }
-      if (requiresStoreProducts &&
-          (_products.isEmpty ||
-              requiredRefs.any((ref) => !_products.containsKey(ref)))) {
+      // 部分缺货时仍向 H5 交付本次匹配的报价。
+      if (_products.isEmpty &&
+          (requiresStoreProducts || environment.waitsForProducts)) {
         _fail("products_empty");
         return;
       }

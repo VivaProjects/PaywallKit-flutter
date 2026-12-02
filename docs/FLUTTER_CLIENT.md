@@ -141,6 +141,8 @@ SDK 默认独立保存日志，`PaywallLogging.printsToConsole` 默认为 `false
 - 交易桥可额外 `implements PaywallStoreActionPolicy`，实现 `requiresStoreProducts` 与 `allowsStoreActions`。旧桥默认均为 true。允许空商品展示与允许交易独立；拒绝购买/恢复也向 H5 返回 failed，解除等待态。
 - `ready` 事件的 `productRefs` 为经过校验的 H5 请求列表，保留顺序及商店未返回项；旧页没有显式 `productsRequest` 时为空。底层通过 `WebPaywallController.requestedProductRefs` 读取。
 - 页面同时声明 `productRequest`、`renderReady`、`deferredProducts` 时先接收空商品 bootstrap，真实商品通过同会话 `productsUpdated` 补齐。商品查询仍有 12 秒上限；缺商品不可购买。旧页面仍等待商品后 bootstrap。
+
+- 商品请求 JSON 上限为 160 KiB（UTF-8），允许 1–100 个不重复的非空 ID，每个最长 256 个 UTF-16 代码单元。其他 H5 出站消息上限为 2 KiB。启用 `requiresStoreProducts` 或 `waitsForProducts` 时，全量缺货会失败。部分缺货继续交付已匹配报价。购买和恢复受 `allowsStoreActions` 控制。购买必须命中本会话返回商品，逐商品限制由宿主交易桥执行。
 - 正式挂载且 ready 后发送 `presentationState.visible=true`；隐藏/缓存交接发送 false 并复位滚动。预加载不发送 true，不消耗 H5 入场动画。
 - `presenter.present(presentsImmediately: true)` 立即显示加载容器；`waitsForReady` 优先。有同步快照时使用缓存形态，无快照默认全屏；路由创建后不切换形态。网络等待可通过 `PaywallQueryConfiguration.waitUntilNetworkAvailable` 注入，不占归因等待期限。
 

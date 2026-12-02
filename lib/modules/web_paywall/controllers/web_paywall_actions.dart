@@ -15,10 +15,7 @@ extension WebPaywallActions on WebPaywallController {
         !ready.value ||
         _busy ||
         ref is! String ||
-        !_products.containsKey(ref) ||
-        (!_expectsProductRequest &&
-            sessionPolicy != null &&
-            !sessionPolicy!.purchasableProductRefs.contains(ref))) {
+        !_products.containsKey(ref)) {
       await _send({'type': 'purchaseResult', 'result': 'failed'});
       return;
     }
@@ -40,8 +37,8 @@ extension WebPaywallActions on WebPaywallController {
 
   /// 恢复与购买互斥，结果只投递给仍存活的会话。
   Future<void> _restore() async {
-    // 避免恢复交易与报价变化触发的页面重建并发。
-    if (_active && _attached && _productsLoading) {
+    // 首次报价可以和恢复独立进行，缓存报价复核期间仍阻断恢复。
+    if (_active && _attached && _productsLoading && _productsDelivered) {
       await _send({'type': 'restoreResult', 'result': 'failed'});
       return;
     }
