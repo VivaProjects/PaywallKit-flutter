@@ -263,7 +263,7 @@ class PaywallClient {
       throw PaywallFailure.configuration;
     return PaywallPlacement(
         name: current.name,
-        document: value.document,
+        document: value.document.withUrlParameters(doc.urlParameters),
         environment: current.environment,
         presentation: config.presentations[current.name]!,
         sessionPolicy: config.sessions[current.name],

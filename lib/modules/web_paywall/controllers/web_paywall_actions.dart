@@ -15,7 +15,10 @@ extension WebPaywallActions on WebPaywallController {
         !ready.value ||
         _busy ||
         ref is! String ||
-        !_products.containsKey(ref)) {
+        !_products.containsKey(ref) ||
+        (!_expectsProductRequest &&
+            sessionPolicy != null &&
+            !sessionPolicy!.purchasableProductRefs.contains(ref))) {
       await _send({'type': 'purchaseResult', 'result': 'failed'});
       return;
     }

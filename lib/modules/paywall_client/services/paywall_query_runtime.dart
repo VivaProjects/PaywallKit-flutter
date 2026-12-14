@@ -1,6 +1,7 @@
 import '../../web_paywall/models/web_paywall_resource_lease.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show mapEquals;
 import '../models/paywall_query_update_diagnostic.dart';
 import '../../web_paywall/models/web_paywall_package.dart';
 import 'paywall_query_retry.dart';

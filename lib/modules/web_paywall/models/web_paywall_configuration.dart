@@ -1,6 +1,7 @@
 import 'dart:convert';
 import '../../paywall_renderer/models/paywall_catalog.dart';
 import 'web_paywall_document.dart';
+import 'web_paywall_page_address.dart';
 import 'web_paywall_session_policy.dart';
 
 enum WebPaywallPresentation {
@@ -15,9 +16,17 @@ enum WebPaywallPresentation {
 class WebPaywallConfiguration {
   /// 查询转换与配置解析共用有界页面上限，支持多点位独立绑定。
   static const maxPages = 16;
-  WebPaywallConfiguration._(this.placements, this.documents, this.presentations,
-      this.sessions, this.disabledPlacements, this.preloadIds, this.source);
+  WebPaywallConfiguration._(
+      this.placements,
+      this.documents,
+      this.presentations,
+      this.sessions,
+      this._parameters,
+      this.disabledPlacements,
+      this.preloadIds,
+      this.source);
   final String source;
+  final Map<String, Map<String, String>> _parameters;
   final Map<String, String> placements;
   final Map<String, WebPaywallDocument> documents;
   final Map<String, WebPaywallPresentation> presentations;
@@ -29,7 +38,8 @@ class WebPaywallConfiguration {
   WebPaywallDocument? documentForPlacement(String placement) =>
       disabledPlacements.contains(placement)
           ? null
-          : documents[placements[placement]];
+          : documents[placements[placement]]
+              ?.withUrlParameters(_parameters[placement] ?? const {});
 
   /// 校验页面、商品目录和点位之间的全部引用，禁止接受半份配置。
   static WebPaywallConfiguration parse(
@@ -50,6 +60,7 @@ class WebPaywallConfiguration {
       'preload',
       'sessions',
       'sheetAspectRatios',
+      'urlParameters',
       'disabledPlacements'
     };
     if (raw['version'] != 1 || raw.keys.any((key) => !keys.contains(key))) {
@@ -121,11 +132,27 @@ class WebPaywallConfiguration {
           placements.keys.toSet(),
           entry.key as String);
     }
+    final parameters = <String, Map<String, String>>{};
+    final values = raw.containsKey('urlParameters')
+        ? raw['urlParameters']
+        : const <String, dynamic>{};
+    if (values is! Map<String, dynamic>)
+      throw const FormatException('Invalid page parameters');
+    for (final entry in values.entries) {
+      if (!placements.containsKey(entry.key) ||
+          entry.value is! Map ||
+          (entry.value as Map).values.any((value) => value is! String)) {
+        throw const FormatException('Invalid page parameter binding');
+      }
+      parameters[entry.key] = WebPaywallPageAddress.validate(
+          Map<String, String>.from(entry.value as Map));
+    }
     return WebPaywallConfiguration._(
         Map.unmodifiable(placements),
         Map.unmodifiable(documents),
         Map.unmodifiable(modes),
         Map.unmodifiable(policies),
+        Map.unmodifiable(parameters),
         Set.unmodifiable(disabled),
         List.unmodifiable(preload),
         jsonEncode(raw));

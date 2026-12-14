@@ -100,3 +100,9 @@ if (isNormal) client.enableRemoteUpdates();
 Downloadable page resources, query snapshots and successful-version archives share a 300 MiB (300 * 1024 * 1024 bytes) budget. Maintenance removes idle packages unused for 30 days, then removes least recently used idle packages if the budget is exceeded. Old request scopes are included. Cache initialization and lease release (including after downloads) trigger maintenance; there is no background timer. Read, write, presentation and active launch-snapshot leases protect their packages and may temporarily exceed the budget. Bundled fallbacks and dedicated update stores retain their separate version policies. Configuration, attribution and logs are excluded.
 
 Evicted indexed packages become cache misses on restore and follow the existing query/bundled fallback path. A successful presentation can archive the same version again if its history package was evicted. Retention never changes placement routing, product bindings, environment or disabled-placement policy. Thirty days means idle resource retention, not campaign expiry; existing placements remain frozen for the current launch.
+
+## 下发页面的业务参数
+
+服务端可返回 `h5Url: https://example.com/offer/index.html?yearly79=trial14`。宿主保持原来的 `isNormal` 布尔值注入。SDK 在校验页面包前取出查询参数，H5 从 `sessionContext.custom.yearly79` 读取字符串。商品请求与购买权限沿用原有流程，宿主无需自行拆解 URL。请先升级客户端，再对支持的版本下发带参数的地址。
+
+编码、保留字段及生效时机见[页面 URL 参数](../protocol/SESSION_DEVICE.md#页面-url-参数)。

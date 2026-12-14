@@ -50,7 +50,8 @@ class WebPaywallController {
       this.resourcePreparation,
       WebPaywallResourceCache? resourceCache})
       : resourceCache = resourceCache ?? WebPaywallResourceCache.shared,
-        custom = freezeWebPaywallCustom(custom) {
+        custom =
+            freezeWebPaywallCustom({...document.urlParameters, ...custom}) {
     // 会话创建时校验，避免在预加载后才发现宿主传入非法环境。
     environment.toPayload();
     if (document.pageUri.scheme == 'http' &&

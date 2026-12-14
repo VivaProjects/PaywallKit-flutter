@@ -83,9 +83,17 @@ Future<void> ready(FakeWebViewPlatform platform) async {
 }
 
 Future<void> fail(FakeWebViewPlatform platform) async {
-  final session = platform.controller.messages.last['sessionID'];
-  platform.controller.receive({'type': 'renderFailed', 'sessionID': session});
-  await settle();
+  final failed = platform.controller;
+  final session = failed.messages.last['sessionID'];
+  failed.receive({'type': 'renderFailed', 'sessionID': session});
+  // 回退要读取磁盘，等新页面创建后再断言来源。
+  final elapsed = Stopwatch()..start();
+  while (identical(platform.controller, failed)) {
+    if (elapsed.elapsed >= const Duration(seconds: 3)) {
+      throw TimeoutException('No replacement WebView after renderFailed');
+    }
+    await settle();
+  }
 }
 
 void main() {

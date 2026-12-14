@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:native_paywall/modules/web_paywall/models/web_paywall_page_address.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:native_paywall/modules/paywall_client/services/paywall_query_package_batch.dart';
@@ -51,6 +52,56 @@ void main() {
           catalog: () => PaywallCatalog(
               productRefs: ['product'], recommendedRef: 'product'),
           loader: loader);
+
+  test('page query decoding, reserved keys and malformed inputs', () {
+    const base = 'https://example.com/index.html';
+    final address = WebPaywallPageAddress.parse(
+        '$base?a=1&a=A%2BB+C%26D%3D&flag&empty=&isNormal=true&%70rice=1&runtimeEnvironment=test&placement=b&__proto__=x');
+    expect(address.address, base);
+    expect(address.parameters, {'a': 'A+B C&D=', 'flag': '', 'empty': ''});
+    for (final suffix in [
+      '?v=%FF',
+      '?v=%',
+      '?v=a#fragment',
+      '?v=' + 'x' * 257
+    ]) {
+      expect(() => WebPaywallPageAddress.parse(base + suffix),
+          throwsFormatException);
+    }
+  });
+
+  test('two placements share the package but keep distinct URL parameters',
+      () async {
+    final loader = PipelineLoader();
+    final raw = await query(loader, ['a', 'b']).transform(
+        jsonEncode({
+          'code': '200',
+          'data': [
+            for (final name in ['a', 'b'])
+              {
+                'positionKey': name,
+                'matched': true,
+                'h5Url': 'https://example.com/shared/index.html?yearly79=$name'
+              }
+          ]
+        }),
+        request);
+    expect(loader.started, ['shared']);
+    final parsed = WebPaywallConfiguration.parse(raw, allowedOrigins: {
+      'https://example.com'
+    }, catalogs: {
+      'default':
+          PaywallCatalog(productRefs: ['product'], recommendedRef: 'product')
+    });
+    expect(parsed.sessions, isEmpty);
+    for (final name in ['a', 'b']) {
+      final doc = parsed.documentForPlacement(name)!;
+      expect(doc.pageUri.hasQuery, isFalse);
+      expect(doc.urlParameters, {'yearly79': name});
+      expect(doc.selectingProductRefs(['product']).urlParameters,
+          doc.urlParameters);
+    }
+  });
 
   test('batch exit waits for late prefetch and releases its resource',
       () async {

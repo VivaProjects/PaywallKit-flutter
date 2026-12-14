@@ -32,6 +32,60 @@ void main() {
     PaywallLogging.mode = PaywallLoggingMode.disabled;
     expect(PaywallLogging.isEnabled('test'), isFalse);
   });
+  test('URL defaults and host custom are frozen for both bridge messages',
+      () async {
+    final platform = FakeWebViewPlatform();
+    WebViewPlatform.instance = platform;
+    final configuration = config.parse(config.payload());
+    final doc = configuration.documentForPlacement('settings')!;
+    final bridge = FakeBridge()..available = ['outside'];
+    WebPaywallController create(String value) => WebPaywallController(
+        document: doc.withUrlParameters({'yearly79': value, 'flag': 'server'}),
+        storefrontGroup: 'settings',
+        environment: config.environment,
+        sessionPolicy: configuration.sessions['settings'],
+        custom: {'flag': 'host', 'isNormal': true},
+        bridge: bridge,
+        allowsDismiss: true,
+        dismiss: () {},
+        openLegal: (_) {},
+        resourceCache: WebPaywallResourceCache(
+            directory: () async => throw StateError('remote')));
+    final controller = create('trial14'), other = create('other');
+    addTearDown(controller.dispose);
+    addTearDown(other.dispose);
+    expect(controller.sessionIdentity, isNot(other.sessionIdentity));
+    controller.start();
+    await settle();
+    platform.controller.receive({
+      'type': 'ready',
+      'bridgeVersion': 2,
+      'capabilities': ['productRequest']
+    });
+    await settle();
+    final context = platform.controller.messages.single;
+    expect(context['type'], 'sessionContext');
+    expect(context['custom']['yearly79'], 'trial14');
+    expect(context['custom']['flag'], 'host');
+    expect(context['custom']['isNormal'], isTrue);
+    platform.controller.receive({
+      'type': 'productsRequest',
+      'bridgeVersion': 2,
+      'sessionID': context['sessionID'],
+      'runtimeEnvironment': 'test',
+      'productRefs': ['annual', 'outside']
+    });
+    await settle();
+    expect(
+        platform.controller.messages
+            .singleWhere((m) => m['type'] == 'bootstrap')['custom'],
+        context['custom']);
+    platform.controller.receive({'type': 'bootstrapped'});
+    await settle();
+    platform.controller.receive({'type': 'purchase', 'productRef': 'outside'});
+    await settle();
+    expect(bridge.purchases, 1);
+  });
   for (final deferred in [false, true]) {
     test(
         'deferred=$deferred preserves requested IDs and presentation lifecycle',

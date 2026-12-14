@@ -180,7 +180,17 @@ extension WebPaywallProtocol on WebPaywallController {
       }
       trace("products.loaded",
           "matched=${_products.length} requested=${_requestedProductRefs?.length ?? 0}");
-      // 部分缺货时仍向 H5 交付本次匹配的报价。
+      // 旧页面继续遵守显式策略。动态请求允许部分缺货及清单外商品。
+      final policy = sessionPolicy;
+      if (!_expectsProductRequest &&
+          policy != null &&
+          requiresStoreProducts &&
+          _requestedProductRefs!.any((ref) =>
+              !policy.optionalProductRefs.contains(ref) &&
+              !_products.containsKey(ref))) {
+        _fail("products_empty");
+        return;
+      }
       if (_products.isEmpty &&
           (requiresStoreProducts || environment.waitsForProducts)) {
         _fail("products_empty");

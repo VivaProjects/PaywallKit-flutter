@@ -50,6 +50,7 @@ extension PaywallQueryUpdate on PaywallQueryRuntime {
     final old = _active[name];
     final changed = old == null ||
         old.presentation.name != mode ||
+        !mapEquals(old.document.urlParameters, doc.urlParameters) ||
         PaywallStorage.digest(WebPaywallPackage.identity(
                 old.remoteDocument ?? old.document)) !=
             PaywallStorage.digest(WebPaywallPackage.identity(doc));

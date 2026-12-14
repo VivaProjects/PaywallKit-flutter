@@ -165,7 +165,7 @@ class PaywallQuerySnapshots {
       throw const FormatException('Wrong environment');
     return PaywallPlacement(
         name: name,
-        document: local,
+        document: local.withUrlParameters(document.urlParameters),
         remoteDocument: document,
         environment: _environment.forPlacement(name),
         presentation: parsed.presentations[name]!,
@@ -259,7 +259,7 @@ class PaywallQuerySnapshots {
     await save(
         PaywallPlacement(
             name: name,
-            document: local,
+            document: local.withUrlParameters(doc.urlParameters),
             environment: _environment.forPlacement(name),
             presentation: parsed.presentations[name]!,
             sessionPolicy: parsed.sessions[name],
@@ -291,7 +291,7 @@ class PaywallQuerySnapshots {
     });
     return PaywallPlacement(
         name: value.name,
-        document: local,
+        document: local.withUrlParameters(value.document.urlParameters),
         remoteDocument: value.remoteDocument ?? value.document,
         environment: value.environment,
         presentation: value.presentation,

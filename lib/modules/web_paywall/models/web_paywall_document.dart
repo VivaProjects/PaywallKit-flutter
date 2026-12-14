@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
+import 'web_paywall_page_address.dart';
 
 import '../../paywall_renderer/models/paywall_catalog.dart';
 
@@ -7,7 +8,23 @@ import '../../paywall_renderer/models/paywall_catalog.dart';
 class WebPaywallDocument {
   WebPaywallDocument._(this.documentId, this.pageUri, this.catalogKey,
       this.productRefs, this.initialProductRef, this.revision,
-      [this.localDirectory]);
+      [this.localDirectory, this.urlParameters = const {}]);
+
+  final Map<String, String> urlParameters;
+
+  /// 给点位创建独立视图，不修改同包其他点位的下载结果。
+  WebPaywallDocument withUrlParameters(Map<String, String> parameters) {
+    if (parameters.isEmpty && urlParameters.isEmpty) return this;
+    return WebPaywallDocument._(
+        documentId,
+        pageUri,
+        catalogKey,
+        productRefs,
+        initialProductRef,
+        revision,
+        localDirectory,
+        WebPaywallPageAddress.validate(parameters));
+  }
 
   final Directory? localDirectory;
   final int revision;
@@ -20,7 +37,7 @@ class WebPaywallDocument {
   /// 仅供完整包校验后的仓库绑定本地目录，远端身份仍用于缓存与商品匹配。
   WebPaywallDocument withLocalDirectory(Directory directory) =>
       WebPaywallDocument._(documentId, pageUri, catalogKey, productRefs,
-          initialProductRef, revision, directory);
+          initialProductRef, revision, directory, urlParameters);
 
   /// 宿主可按当前商店地区收窄已校验清单，不能加入清单外商品。
   WebPaywallDocument selectingProductRefs(List<String> references) {
@@ -36,7 +53,8 @@ class WebPaywallDocument {
         List<String>.unmodifiable(references),
         references.first,
         revision,
-        localDirectory);
+        localDirectory,
+        urlParameters);
   }
 
   /// 统一验证页面来源与商店绑定；HTTP 仅供高层显式允许的本地测试。

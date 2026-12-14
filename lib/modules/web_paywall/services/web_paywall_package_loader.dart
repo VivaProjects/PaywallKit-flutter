@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../models/web_paywall_page_address.dart';
 import '../models/web_paywall_resource_lease.dart';
 import '../../paywall_renderer/models/paywall_catalog.dart';
 import '../../paywall_client/services/paywall_http.dart';
@@ -22,6 +23,8 @@ class WebPaywallPackageLoader {
       required Set<String>? allowedOrigins,
       required PaywallCatalog catalog,
       String? developmentHTTPOrigin}) async {
+    final address = WebPaywallPageAddress.parse(uri.toString());
+    uri = Uri.parse(address.address);
     final localOrigin = environment == 'test' ? developmentHTTPOrigin : null;
     if (uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
@@ -45,10 +48,11 @@ class WebPaywallPackageLoader {
       'pageUrl': uri.toString()
     };
     final document = WebPaywallDocument.parse(payload,
-        allowedOrigins: allowedOrigins,
-        catalog: catalog,
-        runtimeEnvironment: environment,
-        developmentHTTPOrigin: localOrigin);
+            allowedOrigins: allowedOrigins,
+            catalog: catalog,
+            runtimeEnvironment: environment,
+            developmentHTTPOrigin: localOrigin)
+        .withUrlParameters(address.parameters);
     WebPaywallPackage.parse(utf8.encode(raw), payload, environment);
     final lease = await resourceCache.prepare(document, environment,
         timeout: const Duration(seconds: 120), manifestBytes: utf8.encode(raw));
